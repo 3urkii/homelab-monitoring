@@ -5,6 +5,8 @@ const { Poller } = require('./lib/poller.js');
 const { AlertManager } = require('./lib/alerts.js');
 const { Storage, METRIC_COLUMNS } = require('./lib/storage.js');
 const proxmox = require('./lib/proxmox.js');
+const truenas = require('./lib/truenas.js');
+const { VmStore } = require('./lib/metrics_store.js');
 const nodeExporter = require('./lib/node_exporter.js');
 const { HAClient, pctToBrightness } = require('./lib/home_assistant.js');
 const { validateTvConfig, trackedEntitiesFromTv, resolveShortcut, buildTvSnapshot } = require('./lib/tv.js');
@@ -31,6 +33,22 @@ const SAMPLER_BUCKET_MS = {
   '30d': 20 * 60 * 1000,
 };
 
+function validateMetricsConfig(mc) {
+  const errors = [];
+  if (!mc || typeof mc !== 'object') return ['metrics must be an object'];
+  const isUrl = (u) => typeof u === 'string' && /^https?:\/\//.test(u) && !u.includes('REPLACE_ME');
+  if (mc.victoria !== undefined) {
+    if (!mc.victoria || !isUrl(mc.victoria.url)) errors.push('metrics.victoria.url must be an http(s) URL');
+  }
+  if (mc.grafana !== undefined) {
+    if (!mc.grafana || !isUrl(mc.grafana.url)) errors.push('metrics.grafana.url must be an http(s) URL');
+    if (mc.grafana?.dashboards !== undefined && typeof mc.grafana.dashboards !== 'object') {
+      errors.push('metrics.grafana.dashboards must be an object of { machineType: dashboardUid }');
+    }
+  }
+  return errors;
+}
+
 function validateConfig(cfg) {
   const errors = [];
   if (!cfg || typeof cfg !== 'object') errors.push('config.js must export an object');
@@ -40,13 +58,14 @@ function validateConfig(cfg) {
   const machineNames = new Set();
   for (const [i, m] of (cfg.machines ?? []).entries()) {
     if (!m.name) errors.push(`machines[${i}].name is required`);
-    if (!['proxmox', 'node_exporter'].includes(m.type)) errors.push(`machines[${i}].type must be 'proxmox' or 'node_exporter'`);
+    if (!['proxmox', 'node_exporter', 'truenas'].includes(m.type)) errors.push(`machines[${i}].type must be 'proxmox', 'node_exporter' or 'truenas'`);
     if (!m.host || m.host === 'REPLACE_ME') errors.push(`machines[${i}].host must be set (not REPLACE_ME)`);
     if (m.type === 'proxmox') {
       if (!m.tokenId || m.tokenId === 'REPLACE_ME') errors.push(`machines[${i}].tokenId must be set`);
       if (!m.tokenSecret || m.tokenSecret === 'REPLACE_ME') errors.push(`machines[${i}].tokenSecret must be set`);
     }
     if (m.type === 'node_exporter' && !m.port) errors.push(`machines[${i}].port required for node_exporter`);
+    if (m.type === 'truenas' && (!m.apiKey || m.apiKey === 'REPLACE_ME')) errors.push(`machines[${i}].apiKey must be set for truenas`);
     if (m.label !== undefined && (typeof m.label !== 'string' || !m.label)) errors.push(`machines[${i}].label must be a non-empty string if set`);
     machineNames.add(m.name);
   }
@@ -147,6 +166,9 @@ function validateConfig(cfg) {
   if (cfg.camera !== undefined) {
     for (const e of validateCameraConfig(cfg.camera)) errors.push(e);
   }
+  if (cfg.metrics !== undefined) {
+    for (const e of validateMetricsConfig(cfg.metrics)) errors.push(e);
+  }
   if (cfg.spanishTrainer !== undefined) {
     const trainerErrors = validateTrainerConfig(cfg.spanishTrainer);
     for (const e of trainerErrors) errors.push(e);
@@ -193,6 +215,7 @@ function main() {
     scrapers: {
       proxmox: (entry) => proxmox.fetch({ ...entry, proxmoxTimeoutMs: config.server.proxmoxTimeoutMs }),
       node_exporter: (entry) => nodeExporter.fetch({ ...entry, nodeExporterTimeoutMs: config.server.nodeExporterTimeoutMs }),
+      truenas: (entry) => truenas.fetch({ ...entry, truenasTimeoutMs: config.server.truenasTimeoutMs ?? config.server.proxmoxTimeoutMs }),
     },
     storage,
     alertManager,
@@ -261,7 +284,25 @@ function main() {
     app.get('/api/camera/status', (_req, res) => res.json(camera.status()));
   }
 
-  app.get('/api/history', (req, res) => {
+  const vmStore = config.metrics?.victoria
+    ? new VmStore({ url: config.metrics.victoria.url, timeoutMs: config.metrics.victoria.timeoutMs ?? 5000 })
+    : null;
+  const machineTypes = new Map(config.machines.map((m) => [m.name, m.type]));
+
+  app.get('/api/monitoring-config', (_req, res) => {
+    const g = config.metrics?.grafana;
+    res.json({
+      historySource: vmStore ? 'victoriametrics' : 'sqlite',
+      grafana: g
+        ? {
+            url: g.url.replace(/\/+$/, ''),
+            dashboards: { proxmox: 'homelab-proxmox', truenas: 'homelab-truenas', ...(g.dashboards ?? {}) },
+          }
+        : null,
+    });
+  });
+
+  app.get('/api/history', async (req, res) => {
     try {
       const { machine, guest, range } = req.query;
       const metrics = String(req.query.metrics ?? 'cpu,memUsed,memTotal,diskUsed,diskTotal,netRx,netTx')
@@ -272,11 +313,17 @@ function main() {
       const rangeMs = RANGE_PRESETS[range] ?? RANGE_PRESETS['24h'];
       const toTs = Date.now();
       const fromTs = toTs - rangeMs;
-      const result = {};
       for (const metric of metrics) {
         if (!METRIC_COLUMNS[metric]) {
           return res.status(400).json({ error: `unknown metric: ${metric}` });
         }
+      }
+      if (vmStore && machineTypes.get(machine) === 'proxmox') {
+        const result = await vmStore.queryMany({ machine, guest: guest || null, metrics, fromTs, toTs });
+        return res.json({ machine, guest: guest || null, range, fromTs, toTs, source: 'victoriametrics', metrics: result });
+      }
+      const result = {};
+      for (const metric of metrics) {
         result[metric] = storage.query({
           machine,
           guest: guest || null,

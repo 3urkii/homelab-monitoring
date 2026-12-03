@@ -1,0 +1,47 @@
+# VictoriaMetrics + Grafana for the homelab dashboard.
+# Run it in its own LXC (Docker in an unprivileged LXC needs features: nesting=1,keyctl=1)
+# or any Docker host the Proxmox nodes and TrueNAS can reach. See README.md here.
+#
+# Ports:
+#   8428/tcp  VictoriaMetrics HTTP: Proxmox InfluxDB push (/api/v2/write), PromQL queries, UI at /vmui
+#   2003/tcp  Graphite plaintext: TrueNAS SCALE reporting exporter
+#   3001/tcp  Grafana (3000 is taken by the dashboard if it shares the host)
+#
+# Pin the image tags once you're happy with them; `latest` keeps the first setup simple.
+services:
+  victoriametrics:
+    image: victoriametrics/victoria-metrics:latest
+    restart: unless-stopped
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=1y
+      - -httpListenAddr=:8428
+      - -graphiteListenAddr=:2003
+    ports:
+      - "8428:8428"
+      - "2003:2003"
+    volumes:
+      - vm-data:/storage
+
+  grafana:
+    image: grafana/grafana-oss:latest
+    restart: unless-stopped
+    depends_on: [victoriametrics]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      # Change on first login (Grafana prompts you).
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      # Lets the dashboard's "grafana ↗" links open without a login on your LAN.
+      # Remove these two lines if Grafana is reachable from outside your network.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    ports:
+      - "3001:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+volumes:
+  vm-data:
+  grafana-data:

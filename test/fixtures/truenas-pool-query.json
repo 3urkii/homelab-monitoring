@@ -1,0 +1,4 @@
+[
+  { "id": 1, "name": "tank", "status": "ONLINE", "healthy": true, "size": 8000000000000, "allocated": 2000000000000, "free": 6000000000000 },
+  { "id": 2, "name": "scratch", "status": "DEGRADED", "healthy": false, "size": 1000000000000, "allocated": 900000000000, "free": 100000000000 }
+]

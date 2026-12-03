@@ -278,3 +278,49 @@ test('Poller: overlays guestLinks url/icon onto matching auto-discovered guests'
   assert.equal(other.url, null);
   assert.equal(other.icon, null);
 });
+
+test('Poller.tick: truenas passes host and pools through, with guestLinks', async () => {
+  const config = {
+    server: { pollIntervalMs: 10_000 },
+    machines: [{ name: 'nas', type: 'truenas', host: 'x' }],
+    guestLinks: [{ machine: 'nas', guest: 'tank', url: 'http://nas/tank', icon: 'tank.svg' }],
+  };
+  const poller = new Poller(config, {
+    scrapers: {
+      truenas: async () => ({
+        host: { cpuPct: null, memTotal: 100, healthy: true, health: 'OK' },
+        guests: [{ name: 'tank', type: 'pool', status: 'running', healthy: true, diskUsed: 1, diskTotal: 2 }],
+      }),
+    },
+  });
+  await poller.tick();
+  const m = poller.getState().machines.nas;
+  assert.equal(m.status, 'up');
+  assert.equal(m.host.memTotal, 100);
+  assert.equal(m.guests[0].url, 'http://nas/tank');
+  assert.equal(m.guests[0].icon, 'tank.svg');
+});
+
+test('Poller persist: skips proxmox samples when VictoriaMetrics is configured, keeps others', async () => {
+  const config = {
+    server: { pollIntervalMs: 10_000 },
+    metrics: { victoria: { url: 'http://vm:8428' } },
+    machines: [
+      { name: 'pve', type: 'proxmox', host: 'x' },
+      { name: 'nas', type: 'truenas', host: 'y' },
+    ],
+  };
+  const inserted = [];
+  const poller = new Poller(config, {
+    scrapers: {
+      proxmox: async () => ({
+        host: { cpuPct: 5, memUsed: 1, memTotal: 2, diskUsed: 1, diskTotal: 2, uptime: 1, loadavg: null, _cumulative: { netRxBytes: 0, netTxBytes: 0 } },
+        guests: [{ vmid: 100, name: 'g', type: 'lxc', status: 'running', cpuPct: 1, memUsed: 1, memTotal: 2, diskUsed: 1, diskTotal: 2, uptime: 1, _cumulative: { netRxBytes: 0, netTxBytes: 0 } }],
+      }),
+      truenas: async () => ({ host: { memTotal: 2, diskUsed: 1, diskTotal: 2 }, guests: [{ name: 'tank', type: 'pool', status: 'running', diskUsed: 1, diskTotal: 2 }] }),
+    },
+    storage: { insertBatch: (rows) => inserted.push(...rows) },
+  });
+  await poller.tick();
+  assert.deepEqual(inserted.map((r) => `${r.machine}/${r.guest}`).sort(), ['nas/null', 'nas/tank']);
+});
