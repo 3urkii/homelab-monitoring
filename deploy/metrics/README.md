@@ -88,8 +88,8 @@ The **Proxmox** Grafana dashboard has these sections:
 
 - **All nodes:** CPU, memory, running guests and the fullest storage, for every node side by side
 - **Node** (pick it at the top): CPU and iowait, memory alongside ZFS ARC and swap, network per physical NIC (tap, veth and bridge interfaces are left out), load compared with the core count, and storage used per storage
-- **Guests:**
-  - a table of every guest with current CPU, memory, disk, network and uptime, coloured by threshold
+- **Running guests** on the selected node; stopped guests are hidden everywhere, picker included:
+  - a table with current CPU, memory, disk, network and uptime, coloured by threshold
   - top-5 charts for CPU, memory, network, disk I/O, and CPU and I/O pressure, which is how often a guest waits on CPU or disk
 
 The guest picker narrows the guest panels to one guest or a few. The dashboard's **grafana ↗** links set it for you.

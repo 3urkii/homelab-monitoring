@@ -46,16 +46,16 @@
           "uid": "victoriametrics"
         },
         "query": {
-          "query": "label_values(system_cpu{object=~\"qemu|lxc\",nodename=\"$node\"}, host)",
+          "query": "query_result(system_uptime{object=~\"qemu|lxc\",nodename=\"$node\"} > 0)",
           "refId": "guest"
         },
-        "definition": "label_values(system_cpu{object=~\"qemu|lxc\",nodename=\"$node\"}, host)",
+        "definition": "query_result(system_uptime{object=~\"qemu|lxc\",nodename=\"$node\"} > 0)",
         "refresh": 2,
         "sort": 1,
         "multi": true,
         "includeAll": true,
         "allValue": ".*",
-        "regex": "",
+        "regex": "/\\bhost=\"([^\"]+)\"/",
         "current": {},
         "options": [],
         "hide": 0
@@ -828,7 +828,7 @@
     {
       "id": 13,
       "type": "row",
-      "title": "Guests on $node",
+      "title": "Running guests on $node",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -841,7 +841,7 @@
     {
       "id": 14,
       "type": "table",
-      "title": "Guests (now)",
+      "title": "Running guests (now)",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -1057,7 +1057,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "system_cpu{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} * 100",
+          "expr": "(system_cpu{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} * 100) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0)",
           "refId": "A",
           "format": "table",
           "instant": true,
@@ -1068,7 +1068,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "100 * system_mem{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} / (system_maxmem{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0)",
+          "expr": "(100 * system_mem{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} / (system_maxmem{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0)) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0)",
           "refId": "B",
           "format": "table",
           "instant": true,
@@ -1079,7 +1079,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "100 * system_disk{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} / (system_maxdisk{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0)",
+          "expr": "(100 * system_disk{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} / (system_maxdisk{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0)) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0)",
           "refId": "C",
           "format": "table",
           "instant": true,
@@ -1090,7 +1090,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "rate(system_netin{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval])",
+          "expr": "(rate(system_netin{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval])) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0)",
           "refId": "D",
           "format": "table",
           "instant": true,
@@ -1101,7 +1101,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "rate(system_netout{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval])",
+          "expr": "(rate(system_netout{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval])) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0)",
           "refId": "E",
           "format": "table",
           "instant": true,
@@ -1112,7 +1112,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} * 1",
+          "expr": "(system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} * 1) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0)",
           "refId": "F",
           "format": "table",
           "instant": true,
@@ -1161,7 +1161,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "system_cpu{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} * 100 and on(vmid) topk(5, avg_over_time((system_cpu{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} * 100)[$__range:]))",
+          "expr": "(system_cpu{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} * 100) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0) and on(vmid) topk(5, avg_over_time(((system_cpu{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} * 100) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0))[$__range:]))",
           "legendFormat": "{{host}}",
           "refId": "A"
         }
@@ -1208,7 +1208,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "system_mem{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} and on(vmid) topk(5, avg_over_time((system_mem{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"})[$__range:]))",
+          "expr": "(system_mem{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0) and on(vmid) topk(5, avg_over_time(((system_mem{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0))[$__range:]))",
           "legendFormat": "{{host}}",
           "refId": "A"
         }
@@ -1255,7 +1255,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "(rate(system_netin{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]) + rate(system_netout{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval])) and on(vmid) topk(5, avg_over_time(((rate(system_netin{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]) + rate(system_netout{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval])))[$__range:]))",
+          "expr": "((rate(system_netin{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]) + rate(system_netout{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]))) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0) and on(vmid) topk(5, avg_over_time((((rate(system_netin{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]) + rate(system_netout{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]))) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0))[$__range:]))",
           "legendFormat": "{{host}}",
           "refId": "A"
         }
@@ -1302,7 +1302,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "(rate(system_diskread{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]) + rate(system_diskwrite{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval])) and on(vmid) topk(5, avg_over_time(((rate(system_diskread{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]) + rate(system_diskwrite{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval])))[$__range:]))",
+          "expr": "((rate(system_diskread{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]) + rate(system_diskwrite{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]))) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0) and on(vmid) topk(5, avg_over_time((((rate(system_diskread{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]) + rate(system_diskwrite{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]))) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0))[$__range:]))",
           "legendFormat": "{{host}}",
           "refId": "A"
         }
@@ -1349,7 +1349,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "system_pressurecpusome{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} and on(vmid) topk(5, max_over_time((system_pressurecpusome{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"})[$__range:]))",
+          "expr": "(system_pressurecpusome{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0) and on(vmid) topk(5, max_over_time(((system_pressurecpusome{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0))[$__range:]))",
           "legendFormat": "{{host}}",
           "refId": "A"
         }
@@ -1397,7 +1397,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "system_pressureiosome{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} and on(vmid) topk(5, max_over_time((system_pressureiosome{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"})[$__range:]))",
+          "expr": "(system_pressureiosome{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0) and on(vmid) topk(5, max_over_time(((system_pressureiosome{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0))[$__range:]))",
           "legendFormat": "{{host}}",
           "refId": "A"
         }

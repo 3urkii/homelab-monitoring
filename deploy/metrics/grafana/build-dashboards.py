@@ -165,10 +165,16 @@ PCT_LOAD = [(None, "green"), (70, "yellow"), (90, "red")]
 PCT_FULL = [(None, "green"), (80, "yellow"), (90, "red")]
 
 
+def running(expr):
+    """Keep only guests that are running (stopped guests report uptime 0)."""
+    return f'({expr}) and on(vmid) (system_uptime{{{G}}} > 0)'
+
+
 def top(expr, by="avg"):
-    """The TOP guests by their average over the selected time range, drawn over time.
-    Picking by range average keeps the same guests on the chart for the whole range."""
-    return f'{expr} and on(vmid) topk({TOP}, {by}_over_time(({expr})[$__range:]))'
+    """The TOP running guests by their average over the selected time range, drawn
+    over time. Picking by range average keeps the same guests on the chart."""
+    e = running(expr)
+    return f'{e} and on(vmid) topk({TOP}, {by}_over_time(({e})[$__range:]))'
 
 
 def rate(m):
@@ -177,7 +183,9 @@ def rate(m):
 
 prox = dash("homelab-proxmox", "Proxmox", [
     var("node", 'label_values(cpustat_cpu{object="nodes"}, host)', "node"),
-    var("guest", 'label_values(system_cpu{object=~"qemu|lxc",nodename="$node"}, host)', "guest", multi=True, include_all=True),
+    # Running guests on the node only: query_result + regex pulls `host` out of each result line.
+    var("guest", 'query_result(system_uptime{object=~"qemu|lxc",nodename="$node"} > 0)', "guest",
+        multi=True, include_all=True, regex='/\\bhost="([^"]+)"/'),
 ], [
     row("All nodes", 0),
     stat_multi("CPU", 'cpustat_cpu{object="nodes"} * 100', "{{host}}", "percent", 0, 1, 6, thresholds=PCT_LOAD, decimals=0),
@@ -206,14 +214,14 @@ prox = dash("homelab-proxmox", "Proxmox", [
     panel("Storage used over time", [(f'100 * system_used{{{ST}}} / (system_total{{{ST}}} > 0)', "{{host}}")], "percent", 12, 22,
           maxv=100, thresholds=PCT_FULL),
 
-    row("Guests on $node", 30),
-    guest_table("Guests (now)", [
-        ("CPU", f'system_cpu{{{G}}} * 100', "percent", PCT_LOAD),
-        ("Memory", f'100 * system_mem{{{G}}} / (system_maxmem{{{G}}} > 0)', "percent", PCT_LOAD),
-        ("Disk", f'100 * system_disk{{{G}}} / (system_maxdisk{{{G}}} > 0)', "percent", PCT_FULL),
-        ("Net in", rate("system_netin"), "Bps", None),
-        ("Net out", rate("system_netout"), "Bps", None),
-        ("Uptime", f'system_uptime{{{G}}} * 1', "s", None),
+    row("Running guests on $node", 30),
+    guest_table("Running guests (now)", [
+        ("CPU", running(f'system_cpu{{{G}}} * 100'), "percent", PCT_LOAD),
+        ("Memory", running(f'100 * system_mem{{{G}}} / (system_maxmem{{{G}}} > 0)'), "percent", PCT_LOAD),
+        ("Disk", running(f'100 * system_disk{{{G}}} / (system_maxdisk{{{G}}} > 0)'), "percent", PCT_FULL),
+        ("Net in", running(rate("system_netin")), "Bps", None),
+        ("Net out", running(rate("system_netout")), "Bps", None),
+        ("Uptime", running(f'system_uptime{{{G}}} * 1'), "s", None),
     ], 0, 31, 24, 10),
     panel(f"Top {TOP} guests: CPU", [(top(f'system_cpu{{{G}}} * 100'), "{{host}}")], "percent", 0, 41),
     panel(f"Top {TOP} guests: memory", [(top(f'system_mem{{{G}}}'), "{{host}}")], "bytes", 12, 41),
