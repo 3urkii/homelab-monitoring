@@ -448,3 +448,32 @@ test('AlertManager.evaluate: ntfy title uses machine.label when set', async () =
   assert.doesNotMatch(calls[0].opts.headers.Title, /pve01/);
   storage.close();
 });
+
+test('AlertManager.evaluate: unhealthy pool fires health immediately, no reachability alert', async () => {
+  const calls = [];
+  const storage = new Storage(':memory:');
+  const mgr = new AlertManager({ config: mkConfig(), storage, fetch: async (url, opts) => { calls.push(opts); return { ok: true }; } });
+  const state = (pool) => ({ machines: { nas: { type: 'truenas', status: 'up', host: { healthy: true, health: 'OK' }, guests: [pool] } } });
+  const online = { name: 'tank', type: 'pool', status: 'running', healthy: true, health: 'ONLINE', diskUsed: 1, diskTotal: 10 };
+  const degraded = { ...online, status: 'degraded', healthy: false, health: 'DEGRADED' };
+
+  await mgr.evaluate(state(online), 0);
+  assert.equal(calls.length, 0);
+  await mgr.evaluate(state(degraded), 1000);
+  assert.equal(calls.length, 1, 'only the health alert fires');
+  assert.match(calls[0].headers.Title, /\[FIRING\] nas\/tank health/);
+  assert.equal(calls[0].body, 'health: DEGRADED');
+  assert.deepEqual(mgr.getActive().map((a) => a.metric), ['health']);
+  await mgr.evaluate(state(degraded), 2000);
+  assert.equal(calls.length, 1, 'no re-notify');
+  await mgr.evaluate(state(online), 3000);
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].headers.Title, /\[OK\] nas\/tank health/);
+});
+
+test('AlertManager.evaluate: health: false override silences health alerts', async () => {
+  const calls = [];
+  const mgr = new AlertManager({ config: mkConfig([{ machine: 'nas', health: false }]), storage: new Storage(':memory:'), fetch: async (u, o) => { calls.push(o); return { ok: true }; } });
+  await mgr.evaluate({ machines: { nas: { type: 'truenas', status: 'up', host: { healthy: false, health: 'boom' }, guests: [] } } }, 0);
+  assert.equal(calls.length, 0);
+});

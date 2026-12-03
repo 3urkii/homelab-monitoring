@@ -86,6 +86,19 @@ A background rollup runs every 5 minutes: data aging out of a tier is averaged i
 
 `data/` is in `.gitignore` and backed by SQLite WAL — safe across restarts, no migration needed when the schema is unchanged.
 
+## Metrics stack: VictoriaMetrics, Grafana, TrueNAS (optional)
+
+`deploy/metrics/` holds a docker-compose stack with VictoriaMetrics and Grafana. Proxmox pushes into it with its built-in **Metric Server**, and TrueNAS SCALE with its **Graphite reporting exporter**, so neither needs an agent. Grafana comes with a Proxmox dashboard and a TrueNAS dashboard already set up.
+
+When `config.metrics` is set:
+
+- Proxmox chart history is read from VictoriaMetrics, which keeps 1 year of data. Proxmox samples are no longer written to SQLite.
+- Every chart modal gets a **grafana ↗** link.
+
+A `type: "truenas"` machine shows live pool usage and health from the TrueNAS API. It alerts through ntfy when a pool leaves `ONLINE` or TrueNAS raises a critical alert.
+
+Full setup: [`deploy/metrics/README.md`](deploy/metrics/README.md).
+
 ## Alerting (ntfy)
 
 Push notifications to an [ntfy](https://ntfy.sh) topic when a rule fires or resolves. Add an `alerts` block to `config.js`:
@@ -117,6 +130,8 @@ alerts: {
 ```
 
 A threshold must hold continuously for `forMs` before firing. Reachability (scrape failure / machine down) fires immediately. One notification on fire, one on resolve — no re-notify. Events persist to SQLite (`alert_events` table, keeps last 1000 rows or 90 days) and render in the dashboard's **Alerts** section (active list + collapsible history). Omit the `alerts` block entirely to disable.
+
+For machines that report health (TrueNAS), a `health` alert fires immediately when a pool isn't `ONLINE` or TrueNAS has an active CRITICAL alert. Set `health: false` on an override to silence it.
 
 `mute: true` on an override skips all evaluation (cpu/mem/disk/reachability) for that machine/guest. Any alerts already firing for it auto-resolve on the next poll, so they clear from ntfy and the active list. Drop the override to re-enable.
 

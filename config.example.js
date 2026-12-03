@@ -32,7 +32,29 @@ module.exports = {
       rejectUnauthorized: false,
       primaryUrl: "https://REPLACE_ME:8006",
     },
+    // TrueNAS SCALE (25.04+): live pool health/usage and critical TrueNAS alerts
+    // via its JSON-RPC API. Pools show up as rows on the card. Use an API key for a
+    // read-only user — see deploy/metrics/README.md step 4.
+    // {
+    //   name: "truenas",
+    //   label: "nas",
+    //   type: "truenas",
+    //   host: "REPLACE_ME",          // e.g. "10.0.20.5"
+    //   apiKey: "REPLACE_ME",
+    //   rejectUnauthorized: false,   // self-signed cert
+    //   primaryUrl: "https://REPLACE_ME",
+    // },
   ],
+
+  // Metrics stack (optional) — see deploy/metrics/README.md.
+  // - victoria: Proxmox pushes to VictoriaMetrics via its built-in Metric Server;
+  //   Proxmox chart history is then read from there (1y retention) instead of SQLite.
+  // - grafana: adds a "grafana ↗" link to every chart modal. Dashboard UIDs default
+  //   to the provisioned ones (homelab-proxmox, homelab-truenas).
+  // metrics: {
+  //   victoria: { url: "http://REPLACE_ME:8428" },
+  //   grafana:  { url: "http://REPLACE_ME:3001" },
+  // },
 
   // Overlay clickable metadata onto auto-discovered guests. Each entry attaches a URL,
   // icon, and display label to a guest by (machine, guest name). Matched guests become

@@ -412,6 +412,22 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
 @media (hover: hover) and (pointer: fine) {
   .chart-range-btn:hover { border-color: var(--purple); color: var(--fg); }
 }
+.chart-grafana-link {
+  border: 1px solid var(--current-line);
+  color: var(--comment);
+  padding: 0.3rem 0.7rem;
+  border-radius: 3px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  transition: border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+.chart-grafana-link[hidden] { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .chart-grafana-link:hover { border-color: var(--orange); color: var(--fg); }
+}
 .chart-reset-btn {
   background: transparent;
   border: 1px solid var(--red);
@@ -592,6 +608,7 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
         <button class="chart-range-btn" type="button" data-range="7d">7d</button>
         <button class="chart-range-btn" type="button" data-range="30d">30d</button>
       </div>
+      <a class="chart-grafana-link" id="chartGrafanaLink" target="_blank" rel="noopener" hidden>grafana ↗</a>
       <button class="chart-reset-btn" type="button" id="chartResetBtn" title="Reset zoom">RESET</button>
       <button class="chart-modal-close" type="button" id="chartModalClose" title="Close (Esc)">✕</button>
     </div>
@@ -605,6 +622,8 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
 const POLL_INTERVAL_MS = 5000;
 let lastStatsOk = true;
 let mcServers = [];
+let monitoringConfig = { grafana: null };
+let lastStats = null;
 
 function formatBytes(n) {
   if (n == null) return '—';
@@ -667,7 +686,7 @@ function renderMachineCard(machine, state) {
     <div class="stats"></div>
     <div class="net-row"><span class="rx">↓ —</span><span class="tx">↑ —</span></div>
     <div class="uptime-row">up —</div>
-    <details class="guests" ${machine.type === 'proxmox' ? 'open' : 'hidden'}>
+    <details class="guests" ${machine.type === 'proxmox' || machine.type === 'truenas' ? 'open' : 'hidden'}>
       <summary>guests</summary>
       <div class="guest-list"></div>
       <details class="offline-guests"><summary>offline [0]</summary><div class="offline-list"></div></details>
@@ -700,7 +719,9 @@ function updateMachineCard(card, machine, state) {
     card.appendChild(el);
     return el;
   })();
-  errorHolder.textContent = state.status === 'down' && state.error ? state.error : '';
+  errorHolder.textContent = state.status === 'down' && state.error
+    ? state.error
+    : (state.host && state.host.healthy === false ? `⚠ ${state.host.health}` : '');
   const host = state.host;
   const cpuPct = host?.cpuPct ?? null;
   const memPct = host ? pctSafe(host.memUsed, host.memTotal) : null;
@@ -724,13 +745,14 @@ function updateGuestList(card, state, machine) {
     const running = state.guests.filter((g) => g.status === 'running').sort((a, b) => a.name.localeCompare(b.name));
     const offline = state.guests.filter((g) => g.status !== 'running').sort((a, b) => a.name.localeCompare(b.name));
     details.hidden = false;
-    details.querySelector('summary').textContent = `guests [${state.guests.length}]`;
+    const noun = machine.type === 'truenas' ? 'pools' : 'guests';
+    details.querySelector('summary').textContent = `${noun} [${state.guests.length}]`;
     list.innerHTML = '';
     for (const g of running) list.appendChild(buildGuestRow(g, machine.name));
     offlineList.innerHTML = '';
     if (offline.length > 0) {
       offlineDetails.hidden = false;
-      offlineDetails.querySelector('summary').textContent = `offline [${offline.length}]`;
+      offlineDetails.querySelector('summary').textContent = `${machine.type === 'truenas' ? 'unhealthy' : 'offline'} [${offline.length}]`;
       for (const g of offline) offlineList.appendChild(buildGuestRow(g, machine.name));
     } else {
       offlineDetails.hidden = true;
@@ -764,10 +786,13 @@ function buildGuestRow(g, machineName) {
   const memVal = memPct == null ? '—' : `${memPct.toFixed(0)}%`;
   const cpuWidth = g.cpuPct == null ? 0 : Math.min(100, g.cpuPct);
   const memWidth = memPct == null ? 0 : Math.min(100, memPct);
-  const net = g.status === 'running'
+  const net = g.status === 'running' && g.type !== 'pool'
     ? `<div class="guest-net"><span>↓ ${formatRate(g.netRx)}</span><span>↑ ${formatRate(g.netTx)}</span></div>`
     : '';
-  const uptime = g.status === 'running' ? formatUptime(g.uptime) : 'stopped';
+  const isPool = g.type === 'pool';
+  const uptime = isPool ? (g.health || g.status) : (g.status === 'running' ? formatUptime(g.uptime) : 'stopped');
+  const dskPct = pctSafe(g.diskUsed, g.diskTotal);
+  const dskWidth = dskPct == null ? 0 : Math.min(100, dskPct);
   const linkArrow = hasLink ? `<span class="guest-link-arrow">↗</span>` : '';
   row.innerHTML = `
     <div class="guest-row-head">
@@ -775,12 +800,17 @@ function buildGuestRow(g, machineName) {
       <div class="guest-row-icon"></div>
       <span class="guest-name">${escapeHtml(g.name)}</span>
       <span class="guest-type">${g.type}</span>
-      <span class="guest-vmid">${g.vmid}</span>
+      <span class="guest-vmid">${isPool ? '' : escapeHtml(g.vmid)}</span>
       <span class="guest-uptime">${uptime}</span>
       ${linkArrow}
       <button class="chart-btn" type="button" title="History graph"></button>
     </div>
-    <div class="guest-stats">
+    <div class="guest-stats">${isPool ? `
+      <div class="mini-stat">
+        <span class="mini-label">DSK</span>
+        <div class="mini-bar"><div class="mini-fill" data-level="${levelFor(dskPct)}" style="transform:scaleX(${(dskWidth / 100).toFixed(4)})"></div></div>
+        <span class="mini-value">${formatBytes(g.diskUsed)} / ${formatBytes(g.diskTotal)}</span>
+      </div>` : `
       <div class="mini-stat">
         <span class="mini-label">CPU</span>
         <div class="mini-bar"><div class="mini-fill" data-level="${cpuLevel}" style="transform:scaleX(${(cpuWidth / 100).toFixed(4)})"></div></div>
@@ -790,7 +820,7 @@ function buildGuestRow(g, machineName) {
         <span class="mini-label">MEM</span>
         <div class="mini-bar"><div class="mini-fill" data-level="${memLevel}" style="transform:scaleX(${(memWidth / 100).toFixed(4)})"></div></div>
         <span class="mini-value">${memVal}</span>
-      </div>
+      </div>`}
     </div>
     ${net}
   `;
@@ -845,6 +875,7 @@ async function fetchStats() {
 }
 
 function renderStats(data) {
+  lastStats = data;
   const chip = document.getElementById('globalStatus');
   chip.dataset.status = data.globalStatus;
   document.getElementById('globalStatusLabel').textContent = data.globalStatus;
@@ -890,6 +921,7 @@ async function openChart(entity) {
   const modal = document.getElementById('chartModal');
   const title = document.getElementById('chartModalTitle');
   title.textContent = entity.guest ? `${entity.machine} · ${entity.guest}` : entity.machine;
+  updateGrafanaLink();
   modal.hidden = false;
   requestAnimationFrame(() => modal.classList.add('open'));
   setChartStatus('loading uPlot…');
@@ -899,6 +931,29 @@ async function openChart(entity) {
   } catch (err) {
     setChartStatus(`error: ${err.message}`);
   }
+}
+
+function grafanaUrlFor(entity, range) {
+  const g = monitoringConfig.grafana;
+  if (!g || !entity) return null;
+  const type = lastStats?.machines?.[entity.machine]?.type;
+  const uid = g.dashboards?.[type];
+  if (!uid) return null;
+  const params = new URLSearchParams({ from: `now-${range}`, to: 'now' });
+  if (type === 'truenas') {
+    if (entity.guest) params.set('var-pool', entity.guest);
+  } else {
+    params.set('var-node', entity.machine);
+    if (entity.guest) params.set('var-guest', entity.guest);
+  }
+  return `${g.url}/d/${encodeURIComponent(uid)}?${params}`;
+}
+
+function updateGrafanaLink() {
+  const link = document.getElementById('chartGrafanaLink');
+  const url = grafanaUrlFor(chartEntity, chartRange);
+  link.hidden = !url;
+  if (url) link.href = url;
 }
 
 function closeChart() {
@@ -922,7 +977,7 @@ async function fetchAndRenderChart() {
   const params = new URLSearchParams({
     machine: chartEntity.machine,
     range: chartRange,
-    metrics: 'cpu,memUsed,memTotal,netRx,netTx',
+    metrics: 'cpu,memUsed,memTotal,diskUsed,diskTotal,netRx,netTx',
   });
   if (chartEntity.guest) params.set('guest', chartEntity.guest);
   try {
@@ -955,6 +1010,13 @@ function renderChart(data) {
     const total = memTotal[i];
     return total && total > 0 ? (used / total) * 100 : null;
   });
+  const diskUsed = (data.metrics.diskUsed || []).map(([_, v]) => v);
+  const diskTotal = (data.metrics.diskTotal || []).map(([_, v]) => v);
+  const diskPct = timestamps.map((_, i) => {
+    const used = diskUsed[i];
+    const total = diskTotal[i];
+    return used != null && total && total > 0 ? (used / total) * 100 : null;
+  });
   const netRxRaw = (data.metrics.netRx || []).map(([_, v]) => v);
   const netTxRaw = (data.metrics.netTx || []).map(([_, v]) => v);
   const netRxMB = netRxRaw.map((v) => v != null ? v / 1e6 : null);
@@ -985,6 +1047,7 @@ function renderChart(data) {
       {},
       mkSeries({ label: 'cpu',     stroke: '#bd93f9', width: 2,   scale: 'y'  }),
       mkSeries({ label: 'mem',     stroke: '#ff79c6', width: 2,   scale: 'y'  }),
+      mkSeries({ label: 'disk',    stroke: '#ffb86c', width: 1.5, scale: 'y'  }),
       mkSeries({ label: 'rx MB/s', stroke: '#8be9fd', width: 1.5, scale: 'mb' }),
       mkSeries({ label: 'tx MB/s', stroke: '#50fa7b', width: 1.5, scale: 'mb' }),
     ],
@@ -1005,7 +1068,7 @@ function renderChart(data) {
     }],
   };
 
-  chartInstance = new uPlot(opts, [timestamps, cpu, memPct, netRxMB, netTxMB], canvas);
+  chartInstance = new uPlot(opts, [timestamps, cpu, memPct, diskPct, netRxMB, netTxMB], canvas);
 }
 
 document.getElementById('chartModalClose').addEventListener('click', closeChart);
@@ -1036,6 +1099,7 @@ document.getElementById('chartRangePicker').addEventListener('click', (e) => {
   document.querySelectorAll('.chart-range-btn').forEach((b) => {
     b.dataset.active = b.dataset.range === range ? 'true' : 'false';
   });
+  updateGrafanaLink();
   fetchAndRenderChart();
 });
 document.getElementById('machinesGrid').addEventListener('click', (e) => {
@@ -1124,6 +1188,7 @@ document.getElementById('refreshBtn').addEventListener('click', fetchStats);
 fetchStats();
 refreshAlerts();
 setInterval(() => { fetchStats(); refreshAlerts(); }, POLL_INTERVAL_MS);
+fetch('/api/monitoring-config').then(r => r.ok ? r.json() : null).then(cfg => { if (cfg) monitoringConfig = cfg; }).catch(() => {});
 fetch('/api/servers').then(r => r.ok ? r.json() : null).then(list => { mcServers = Array.isArray(list) ? list : []; }).catch(() => {});
 </script>
 </body>
