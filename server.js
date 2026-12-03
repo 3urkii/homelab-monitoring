@@ -66,6 +66,7 @@ function validateConfig(cfg) {
     }
     if (m.type === 'node_exporter' && !m.port) errors.push(`machines[${i}].port required for node_exporter`);
     if (m.type === 'truenas' && (!m.apiKey || m.apiKey === 'REPLACE_ME')) errors.push(`machines[${i}].apiKey must be set for truenas`);
+    if (m.graphiteNamespace !== undefined && (typeof m.graphiteNamespace !== 'string' || !m.graphiteNamespace)) errors.push(`machines[${i}].graphiteNamespace must be a non-empty string if set`);
     if (m.label !== undefined && (typeof m.label !== 'string' || !m.label)) errors.push(`machines[${i}].label must be a non-empty string if set`);
     machineNames.add(m.name);
   }
@@ -211,11 +212,43 @@ function main() {
     ? new AlertManager({ config: config.alerts, storage })
     : null;
 
+  const vmStore = config.metrics?.victoria
+    ? new VmStore({ url: config.metrics.victoria.url, timeoutMs: config.metrics.victoria.timeoutMs ?? 5000 })
+    : null;
+
+  // TrueNAS's API has no CPU %, memory in use or network rates; when the
+  // Graphite export lands in VictoriaMetrics, fill those in from there.
+  const trueNasLiveErrors = new Map();
+  async function scrapeTrueNas(entry) {
+    const raw = await truenas.fetch({ ...entry, truenasTimeoutMs: config.server.truenasTimeoutMs ?? config.server.proxmoxTimeoutMs });
+    const namespace = entry.graphiteNamespace ?? raw.host.hostname;
+    if (!vmStore || !namespace) return raw;
+    try {
+      const queries = truenas.liveQueries(namespace);
+      const keys = Object.keys(queries);
+      const values = await Promise.all(keys.map((k) => vmStore.queryInstant(queries[k])));
+      raw.host = truenas.applyLive(raw.host, Object.fromEntries(keys.map((k, i) => [k, values[i]])));
+      if (values.every((v) => v == null)) {
+        const hint = `no Graphite data under truenas.${namespace}.* in victoriametrics — check the TrueNAS exporter, or set graphiteNamespace on this machine to the exporter's Namespace`;
+        if (trueNasLiveErrors.get(entry.name) !== hint) console.error(`[truenas] ${entry.name}: ${hint}`);
+        trueNasLiveErrors.set(entry.name, hint);
+      } else {
+        trueNasLiveErrors.delete(entry.name);
+      }
+    } catch (err) {
+      if (trueNasLiveErrors.get(entry.name) !== err.message) {
+        console.error(`[truenas] ${entry.name}: live metrics from victoriametrics failed: ${err.message}`);
+        trueNasLiveErrors.set(entry.name, err.message);
+      }
+    }
+    return raw;
+  }
+
   const poller = new Poller(config, {
     scrapers: {
       proxmox: (entry) => proxmox.fetch({ ...entry, proxmoxTimeoutMs: config.server.proxmoxTimeoutMs }),
       node_exporter: (entry) => nodeExporter.fetch({ ...entry, nodeExporterTimeoutMs: config.server.nodeExporterTimeoutMs }),
-      truenas: (entry) => truenas.fetch({ ...entry, truenasTimeoutMs: config.server.truenasTimeoutMs ?? config.server.proxmoxTimeoutMs }),
+      truenas: scrapeTrueNas,
     },
     storage,
     alertManager,
@@ -284,9 +317,6 @@ function main() {
     app.get('/api/camera/status', (_req, res) => res.json(camera.status()));
   }
 
-  const vmStore = config.metrics?.victoria
-    ? new VmStore({ url: config.metrics.victoria.url, timeoutMs: config.metrics.victoria.timeoutMs ?? 5000 })
-    : null;
   const machineTypes = new Map(config.machines.map((m) => [m.name, m.type]));
 
   app.get('/api/monitoring-config', (_req, res) => {

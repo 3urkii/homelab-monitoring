@@ -43,6 +43,10 @@ module.exports = {
     //   apiKey: "REPLACE_ME",
     //   rejectUnauthorized: false,   // self-signed cert
     //   primaryUrl: "https://REPLACE_ME",
+    //   // CPU %, memory in use and network rates come from the TrueNAS Graphite
+    //   // export in VictoriaMetrics (needs `metrics.victoria` below). They're
+    //   // looked up under the NAS hostname; set this if the exporter's Namespace differs.
+    //   // graphiteNamespace: "truenas",
     // },
   ],
 

@@ -527,7 +527,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "label_replace({__name__=~\"truenas\\\\.$ns\\\\.truenas_disk_stats\\\\._serial_lunid_[^.]+\\\\.reads\"}, \"disk\", \"$1\", \"__name__\", \".*_serial_lunid_([^_]+)_.*\")",
+          "expr": "abs(label_replace({__name__=~\"truenas\\\\.$ns\\\\.truenas_disk_stats\\\\._serial_lunid_[^.]+\\\\.reads\"}, \"disk\", \"$1\", \"__name__\", \".*_serial_lunid_([^_]+)_.*\"))",
           "legendFormat": "{{disk}} read",
           "refId": "A"
         },
@@ -536,7 +536,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "label_replace({__name__=~\"truenas\\\\.$ns\\\\.truenas_disk_stats\\\\._serial_lunid_[^.]+\\\\.writes\"}, \"disk\", \"$1\", \"__name__\", \".*_serial_lunid_([^_]+)_.*\")",
+          "expr": "abs(label_replace({__name__=~\"truenas\\\\.$ns\\\\.truenas_disk_stats\\\\._serial_lunid_[^.]+\\\\.writes\"}, \"disk\", \"$1\", \"__name__\", \".*_serial_lunid_([^_]+)_.*\"))",
           "legendFormat": "{{disk}} write",
           "refId": "B"
         }
@@ -643,7 +643,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "label_replace({__name__=~\"truenas\\\\.$ns\\\\.truenas_disk_stats\\\\.ops\\\\..*\\\\.read_ops\"}, \"disk\", \"$1\", \"__name__\", \".*_serial_lunid_([^_]+)_.*\")",
+          "expr": "abs(label_replace({__name__=~\"truenas\\\\.$ns\\\\.truenas_disk_stats\\\\.ops\\\\..*\\\\.read_ops\"}, \"disk\", \"$1\", \"__name__\", \".*_serial_lunid_([^_]+)_.*\"))",
           "legendFormat": "{{disk}} read",
           "refId": "A"
         },
@@ -652,7 +652,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "label_replace({__name__=~\"truenas\\\\.$ns\\\\.truenas_disk_stats\\\\.ops\\\\..*\\\\.write_ops\"}, \"disk\", \"$1\", \"__name__\", \".*_serial_lunid_([^_]+)_.*\")",
+          "expr": "abs(label_replace({__name__=~\"truenas\\\\.$ns\\\\.truenas_disk_stats\\\\.ops\\\\..*\\\\.write_ops\"}, \"disk\", \"$1\", \"__name__\", \".*_serial_lunid_([^_]+)_.*\"))",
           "legendFormat": "{{disk}} write",
           "refId": "B"
         }
@@ -802,8 +802,8 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "{__name__=\"truenas.$ns.truenas_meminfo.total.total\"} - {__name__=\"truenas.$ns.truenas_meminfo.available.available\"}",
-          "legendFormat": "used",
+          "expr": "{__name__=\"truenas.$ns.truenas_meminfo.total.total\"} - {__name__=\"truenas.$ns.truenas_meminfo.available.available\"} - {__name__=\"truenas.$ns.truenas_arcstats.size.size\"}",
+          "legendFormat": "services",
           "refId": "A"
         },
         {
@@ -824,7 +824,8 @@
           "legendFormat": "total",
           "refId": "C"
         }
-      ]
+      ],
+      "description": "services: memory used by TrueNAS and apps. ZFS ARC is cache that is given back when services need it. (TrueNAS's 'available' leaves the ARC out, so it's subtracted here.)"
     },
     {
       "id": 36,
@@ -1156,7 +1157,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "label_replace({__name__=~\"truenas\\\\.$ns\\\\.net\\\\.[^.]+\\\\.received\", __name__!~\".*\\\\.net\\\\.(br_|veth|docker|lo\\\\.).*\"}, \"iface\", \"$1\", \"__name__\", \".*\\\\.net\\\\.([^.]+)\\\\..*\")",
+          "expr": "abs(label_replace({__name__=~\"truenas\\\\.$ns\\\\.net\\\\.[^.]+\\\\.received\", __name__!~\".*\\\\.net\\\\.(br_|veth|docker|lo\\\\.).*\"}, \"iface\", \"$1\", \"__name__\", \".*\\\\.net\\\\.([^.]+)\\\\..*\"))",
           "legendFormat": "{{iface}} in",
           "refId": "A"
         },
@@ -1165,7 +1166,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "label_replace({__name__=~\"truenas\\\\.$ns\\\\.net\\\\.[^.]+\\\\.sent\", __name__!~\".*\\\\.net\\\\.(br_|veth|docker|lo\\\\.).*\"}, \"iface\", \"$1\", \"__name__\", \".*\\\\.net\\\\.([^.]+)\\\\..*\")",
+          "expr": "abs(label_replace({__name__=~\"truenas\\\\.$ns\\\\.net\\\\.[^.]+\\\\.sent\", __name__!~\".*\\\\.net\\\\.(br_|veth|docker|lo\\\\.).*\"}, \"iface\", \"$1\", \"__name__\", \".*\\\\.net\\\\.([^.]+)\\\\..*\"))",
           "legendFormat": "{{iface}} out",
           "refId": "B"
         }

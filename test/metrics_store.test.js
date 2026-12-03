@@ -71,3 +71,14 @@ test('VmStore.queryRange: surfaces HTTP errors with the VM error text', async ()
   const store = new VmStore({ url: 'http://vm:8428', fetch: async () => ({ ok: false, status: 422, json: async () => ({ status: 'error', error: 'cannot parse' }) }) });
   await assert.rejects(store.queryRange('x', { fromTs: 0, toTs: 1000, stepSec: 15 }), /422: cannot parse/);
 });
+
+test('VmStore.queryInstant: returns the value, sums several series, null when empty', async () => {
+  const mk = (result) => new VmStore({ url: 'http://vm:8428', fetch: async (url) => {
+    assert.match(url, /\/api\/v1\/query\?query=/);
+    return { ok: true, status: 200, json: async () => ({ status: 'success', data: { resultType: 'vector', result } }) };
+  } });
+  assert.equal(await mk([{ value: [1700000000, '1.4'] }]).queryInstant('x'), 1.4);
+  assert.equal(await mk([{ value: [1, '2'] }, { value: [1, '3'] }]).queryInstant('x'), 5);
+  assert.equal(await mk([]).queryInstant('x'), null);
+  assert.equal(await mk([{ value: [1, 'NaN'] }]).queryInstant('x'), null);
+});

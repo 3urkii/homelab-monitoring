@@ -240,6 +240,8 @@ prox = dash("homelab-proxmox", "Proxmox", [
 # Names look like truenas.<namespace>.<chart>[.<sub>].<dimension>, e.g.
 #   truenas.nas.truenas_disk_temp._serial_lunid_ZJV0JCD3_5000c500b05b986e.temp
 # Values are already per-second (netdata exports averages), so no rate().
+# Netdata stores "outgoing" dimensions (net sent, disk writes) as negative
+# numbers; abs() them and let the panel's negative-Y override place them.
 
 def tn(path):
     """Selector for metric names under the TrueNAS prefix. `path` is a PromQL regex
@@ -255,6 +257,10 @@ def tn1(path):
 def by_name(expr, label, regex):
     """Copy a capture group from the metric name into a label, for legends."""
     return f'label_replace({expr}, "{label}", "$1", "__name__", "{regex}")'
+
+
+def ab(expr):
+    return f"abs({expr})"
 
 
 def disk(expr):
@@ -288,24 +294,27 @@ truenas = dash("homelab-truenas", "TrueNAS", [
     panel("Disk temperature", [(disk(tn("truenas_disk_temp\\\\..*\\\\.temp")), "{{disk}}")], "celsius", 0, 6,
           thresholds=TEMP_DISK),
     panel("Disk throughput (read ↑ write ↓)", [
-        (disk(tn("truenas_disk_stats\\\\._serial_lunid_[^.]+\\\\.reads")), "{{disk}} read"),
-        (disk(tn("truenas_disk_stats\\\\._serial_lunid_[^.]+\\\\.writes")), "{{disk}} write"),
+        (ab(disk(tn("truenas_disk_stats\\\\._serial_lunid_[^.]+\\\\.reads"))), "{{disk}} read"),
+        (ab(disk(tn("truenas_disk_stats\\\\._serial_lunid_[^.]+\\\\.writes"))), "{{disk}} write"),
     ], "KiBs", 12, 6, negative_refs=("B",)),
     panel("Disk busy", [(disk(tn("truenas_disk_stats\\\\.busy\\\\..*\\\\.busy")), "{{disk}}")], "ms", 0, 14,
           description="Milliseconds per second the disk was busy: 1000 ms means 100% busy."),
     panel("Disk IOPS (read ↑ write ↓)", [
-        (disk(tn("truenas_disk_stats\\\\.ops\\\\..*\\\\.read_ops")), "{{disk}} read"),
-        (disk(tn("truenas_disk_stats\\\\.ops\\\\..*\\\\.write_ops")), "{{disk}} write"),
+        (ab(disk(tn("truenas_disk_stats\\\\.ops\\\\..*\\\\.read_ops"))), "{{disk}} read"),
+        (ab(disk(tn("truenas_disk_stats\\\\.ops\\\\..*\\\\.write_ops"))), "{{disk}} write"),
     ], "iops", 12, 14, negative_refs=("B",)),
 
     row("Pool & memory", 22),
     panel("Pool usage", [(tn1("truenas_pool.usage.used"), "used"), (tn1("truenas_pool.usage.total"), "total")], "bytes", 0, 23, w=8,
           bold=("total",)),
     panel("Memory", [
-        (f'{tn1("truenas_meminfo.total.total")} - {tn1("truenas_meminfo.available.available")}', "used"),
+        (f'{tn1("truenas_meminfo.total.total")} - {tn1("truenas_meminfo.available.available")} - {tn1("truenas_arcstats.size.size")}',
+         "services"),
         (tn1("truenas_arcstats.size.size"), "ZFS ARC"),
         (tn1("truenas_meminfo.total.total"), "total"),
-    ], "bytes", 8, 23, w=8, bold=("total",)),
+    ], "bytes", 8, 23, w=8, bold=("total",),
+          description="services: memory used by TrueNAS and apps. ZFS ARC is cache that is given back when services need it. "
+                      "(TrueNAS's 'available' leaves the ARC out, so it's subtracted here.)"),
     panel("ARC hit ratio", [
         (tn1("truenas_arcstats.ddh_p.ddh"), "data"),
         (tn1("truenas_arcstats.dmh_p.dmh"), "metadata"),
@@ -322,8 +331,8 @@ truenas = dash("homelab-truenas", "TrueNAS", [
     panel("Load average", [(by_name(tn("system\\\\.load\\\\.load[0-9]+"), "period", ".*\\\\.load([0-9]+)$"), "{{period}}m")],
           "short", 0, 40),
     panel("Network (in ↑ out ↓)", [
-        (by_name(net_sel("received"), "iface", ".*\\\\.net\\\\.([^.]+)\\\\..*"), "{{iface}} in"),
-        (by_name(net_sel("sent"), "iface", ".*\\\\.net\\\\.([^.]+)\\\\..*"), "{{iface}} out"),
+        (ab(by_name(net_sel("received"), "iface", ".*\\\\.net\\\\.([^.]+)\\\\..*")), "{{iface}} in"),
+        (ab(by_name(net_sel("sent"), "iface", ".*\\\\.net\\\\.([^.]+)\\\\..*")), "{{iface}} out"),
     ], "Kbits", 12, 40, negative_refs=("B",)),
 
     row("Explore: any TrueNAS metric (set 'explore filter' / 'explore metric' above)", 48, collapsed=True, panels=explore),
