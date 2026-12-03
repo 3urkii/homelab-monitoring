@@ -82,7 +82,17 @@ Proxmox pushes node, guest and storage stats every ~10s. Check that they arrive:
 curl -s http://<metrics-host>:8428/api/v1/label/__name__/values | tr ',' '\n' | grep -E 'cpustat_|memory_|system_|nics_' | head
 ```
 
-You should see `cpustat_cpu`, `memory_memused`, `nics_receive`, `system_cpu`, `system_netin` and similar. If your Proxmox version uses different names, update the `PROXMOX_QUERIES` table in `lib/metrics_store.js` and the queries in `grafana/dashboards/homelab-proxmox.json`.
+You should see `cpustat_cpu`, `memory_memused`, `nics_receive`, `system_cpu`, `system_netin` and similar. If your Proxmox version uses different names, update the `PROXMOX_QUERIES` table in `lib/metrics_store.js` and the queries in `grafana/build-dashboards.py`.
+
+The **Proxmox** Grafana dashboard has these sections:
+
+- **All nodes:** CPU, memory, running guests and the fullest storage, for every node side by side
+- **Node** (pick it at the top): CPU and iowait, memory alongside ZFS ARC and swap, network per physical NIC (tap, veth and bridge interfaces are left out), load compared with the core count, and storage used per storage
+- **Running guests** on the selected node; stopped guests are hidden everywhere, picker included:
+  - a table with current CPU, memory, disk, network and uptime, coloured by threshold
+  - top-5 charts for CPU, memory, network, disk I/O, and CPU and I/O pressure, which is how often a guest waits on CPU or disk
+
+The guest picker narrows the guest panels to one guest or a few. The dashboard's **grafana ↗** links set it for you.
 
 ## 3. Point TrueNAS SCALE at it
 

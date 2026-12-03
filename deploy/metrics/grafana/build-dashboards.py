@@ -103,25 +103,136 @@ def dash(uid, title, variables, panels):
 
 
 # ── Proxmox (InfluxDB push from the PVE Metric Server) ───────────────────────
+# Labels (checked against a live PVE 8/9 push):
+#   nodes:    cpustat_*, memory_*, nics_*      {object="nodes", host=<node>, instance=<nic>}
+#   guests:   system_*                         {object="qemu"|"lxc", host=<guest>, nodename=<node>, vmid}
+#   storages: system_used/total/avail          {object="storages", host=<storage>, nodename=<node>, type}
+
+def bargauge(title, expr, legend, unit, x, y, w, h, thresholds, maxv=None):
+    pid[0] += 1
+    defaults = {"unit": unit, "min": 0, "thresholds": steps(thresholds), "color": {"mode": "thresholds"}}
+    if maxv is not None:
+        defaults["max"] = maxv
+    return {"id": pid[0], "type": "bargauge", "title": title, "datasource": DS,
+            "gridPos": {"x": x, "y": y, "w": w, "h": h},
+            "fieldConfig": {"defaults": defaults, "overrides": []},
+            "options": {"orientation": "horizontal", "displayMode": "gradient", "showUnfilled": True,
+                        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False}},
+            "targets": [{"datasource": DS, "expr": expr, "legendFormat": legend, "refId": "A"}]}
+
+
+def stat_multi(title, expr, legend, unit, x, y, w, h=4, thresholds=None, decimals=None):
+    """Stat panel with one value per series (e.g. per node), labelled by `legend`."""
+    p = stat(title, expr, unit, x, y, w, h=h, thresholds=thresholds, decimals=decimals)
+    p["targets"][0]["legendFormat"] = legend
+    p["options"]["textMode"] = "value_and_name"
+    return p
+
+
+def guest_table(title, columns, x, y, w, h):
+    """Instant table, one row per guest. columns: [(header, expr, unit, thresholds|None), ...]."""
+    pid[0] += 1
+    targets, overrides, rename = [], [], {"host": "guest", "object": "type"}
+    for i, (header, expr, unit, th) in enumerate(columns):
+        ref = chr(65 + i)
+        targets.append({"datasource": DS, "expr": expr, "refId": ref, "format": "table", "instant": True, "range": False})
+        rename[f"Value #{ref}"] = header
+        props = [{"id": "unit", "value": unit}]
+        if th:
+            props += [{"id": "thresholds", "value": steps(th)},
+                      {"id": "custom.cellOptions", "value": {"type": "color-text"}}]
+        overrides.append({"matcher": {"id": "byName", "options": header}, "properties": props})
+    return {"id": pid[0], "type": "table", "title": title, "datasource": DS,
+            "gridPos": {"x": x, "y": y, "w": w, "h": h},
+            "fieldConfig": {"defaults": {"custom": {"align": "auto"}}, "overrides": overrides},
+            "options": {"showHeader": True, "sortBy": [{"displayName": columns[0][0], "desc": True}]},
+            "transformations": [
+                {"id": "merge", "options": {}},
+                {"id": "organize", "options": {
+                    "excludeByName": {"Time": True, "nodename": True, "__name__": True},
+                    "indexByName": {"host": 0, "object": 1, "vmid": 2},
+                    "renameByName": rename}},
+            ],
+            "targets": targets}
+
 
 NIC = 'instance!~"lo|veth.*|tap.*|fwbr.*|fwpr.*|fwln.*|vmbr.*"'
 N = 'object="nodes",host="$node"'
 G = 'object=~"qemu|lxc",nodename="$node",host=~"$guest"'
+ST = 'object="storages",nodename="$node"'
+TOP = 5
+PCT_LOAD = [(None, "green"), (70, "yellow"), (90, "red")]
+PCT_FULL = [(None, "green"), (80, "yellow"), (90, "red")]
+
+
+def running(expr):
+    """Keep only guests that are running (stopped guests report uptime 0)."""
+    return f'({expr}) and on(vmid) (system_uptime{{{G}}} > 0)'
+
+
+def top(expr, by="avg"):
+    """The TOP running guests by their average over the selected time range, drawn
+    over time. Picking by range average keeps the same guests on the chart."""
+    e = running(expr)
+    return f'{e} and on(vmid) topk({TOP}, {by}_over_time(({e})[$__range:]))'
+
+
+def rate(m):
+    return f'rate({m}{{{G}}}[$__rate_interval])'
+
+
 prox = dash("homelab-proxmox", "Proxmox", [
     var("node", 'label_values(cpustat_cpu{object="nodes"}, host)', "node"),
-    var("guest", 'label_values(system_cpu{object=~"qemu|lxc",nodename="$node"}, host)', "guest", multi=True, include_all=True),
+    # Running guests on the node only: query_result + regex pulls `host` out of each result line.
+    var("guest", 'query_result(system_uptime{object=~"qemu|lxc",nodename="$node"} > 0)', "guest",
+        multi=True, include_all=True, regex='/\\bhost="([^"]+)"/'),
 ], [
-    row("Node $node", 0),
-    panel("CPU", [(f'cpustat_cpu{{{N}}} * 100', "cpu"), (f'cpustat_iowait{{{N}}} * 100', "iowait")], "percent", 0, 1, maxv=100),
-    panel("Memory", [(f'memory_memused{{{N}}}', "used"), (f'memory_memtotal{{{N}}}', "total"), (f'memory_swapused{{{N}}}', "swap used")], "bytes", 12, 1),
-    panel("Network (per NIC)", [(f'rate(nics_receive{{{N},{NIC}}}[$__rate_interval])', "{{instance}} rx"), (f'-rate(nics_transmit{{{N},{NIC}}}[$__rate_interval])', "{{instance}} tx")], "Bps", 0, 9),
-    panel("Load average", [(f'cpustat_avg1{{{N}}}', "1m"), (f'cpustat_avg5{{{N}}}', "5m"), (f'cpustat_avg15{{{N}}}', "15m")], "short", 12, 9),
-    panel("Storage used %", [('100 * system_used{object="storages",nodename="$node"} / system_total{object="storages",nodename="$node"}', "{{host}}")], "percent", 0, 17, w=24, maxv=100),
-    row("Guests", 25),
-    panel("Guest CPU", [(f'system_cpu{{{G}}} * 100', "{{host}}")], "percent", 0, 26),
-    panel("Guest memory", [(f'system_mem{{{G}}}', "{{host}}")], "bytes", 12, 26),
-    panel("Guest network", [(f'rate(system_netin{{{G}}}[$__rate_interval])', "{{host}} rx"), (f'-rate(system_netout{{{G}}}[$__rate_interval])', "{{host}} tx")], "Bps", 0, 34),
-    panel("Guest disk I/O", [(f'rate(system_diskread{{{G}}}[$__rate_interval])', "{{host}} read"), (f'-rate(system_diskwrite{{{G}}}[$__rate_interval])', "{{host}} write")], "Bps", 12, 34),
+    row("All nodes", 0),
+    stat_multi("CPU", 'cpustat_cpu{object="nodes"} * 100', "{{host}}", "percent", 0, 1, 6, thresholds=PCT_LOAD, decimals=0),
+    stat_multi("Memory", '100 * memory_memused{object="nodes"} / memory_memtotal{object="nodes"}', "{{host}}", "percent", 6, 1, 6,
+               thresholds=PCT_LOAD, decimals=0),
+    stat_multi("Running guests", 'count by (nodename) (system_uptime{object=~"qemu|lxc"} > 0)', "{{nodename}}", "none", 12, 1, 6),
+    stat_multi("Fullest storage", 'max by (nodename) (100 * system_used{object="storages"} / (system_total{object="storages"} > 0))',
+               "{{nodename}}", "percent", 18, 1, 6, thresholds=PCT_FULL, decimals=0),
+
+    row("Node $node", 5),
+    panel("CPU", [(f'cpustat_cpu{{{N}}} * 100', "cpu"), (f'cpustat_iowait{{{N}}} * 100', "iowait")], "percent", 0, 6, maxv=100,
+          thresholds=PCT_LOAD, bold=("cpu",),
+          description="iowait: time the CPU sat idle waiting on disk. Sustained iowait points at slow storage."),
+    panel("Memory", [(f'memory_memused{{{N}}}', "used"), (f'memory_arcsize{{{N}}}', "ZFS ARC"),
+                     (f'memory_swapused{{{N}}}', "swap used"), (f'memory_memtotal{{{N}}}', "total")], "bytes", 12, 6,
+          bold=("total",),
+          description="ZFS ARC is cache: it counts as used but is released when guests need memory."),
+    panel("Network (in ↑ out ↓)", [(f'rate(nics_receive{{{N},{NIC}}}[$__rate_interval])', "{{instance}} in"),
+                                   (f'rate(nics_transmit{{{N},{NIC}}}[$__rate_interval])', "{{instance}} out")],
+          "Bps", 0, 14, negative_refs=("B",)),
+    panel("Load average", [(f'cpustat_avg1{{{N}}}', "1m"), (f'cpustat_avg5{{{N}}}', "5m"), (f'cpustat_avg15{{{N}}}', "15m"),
+                           (f'cpustat_cpus{{{N}}}', "cores")], "short", 12, 14, bold=("cores",),
+          description="Load above the core count means work is queueing."),
+    bargauge("Storage used", f'100 * system_used{{{ST}}} / (system_total{{{ST}}} > 0)', "{{host}} ({{type}})", "percent",
+             0, 22, 12, 8, PCT_FULL, maxv=100),
+    panel("Storage used over time", [(f'100 * system_used{{{ST}}} / (system_total{{{ST}}} > 0)', "{{host}}")], "percent", 12, 22,
+          maxv=100, thresholds=PCT_FULL),
+
+    row("Running guests on $node", 30),
+    guest_table("Running guests (now)", [
+        ("CPU", running(f'system_cpu{{{G}}} * 100'), "percent", PCT_LOAD),
+        ("Memory", running(f'100 * system_mem{{{G}}} / (system_maxmem{{{G}}} > 0)'), "percent", PCT_LOAD),
+        ("Disk", running(f'100 * system_disk{{{G}}} / (system_maxdisk{{{G}}} > 0)'), "percent", PCT_FULL),
+        ("Net in", running(rate("system_netin")), "Bps", None),
+        ("Net out", running(rate("system_netout")), "Bps", None),
+        ("Uptime", running(f'system_uptime{{{G}}} * 1'), "s", None),
+    ], 0, 31, 24, 10),
+    panel(f"Top {TOP} guests: CPU", [(top(f'system_cpu{{{G}}} * 100'), "{{host}}")], "percent", 0, 41),
+    panel(f"Top {TOP} guests: memory", [(top(f'system_mem{{{G}}}'), "{{host}}")], "bytes", 12, 41),
+    panel(f"Top {TOP} guests: network (in + out)", [(top(f'({rate("system_netin")} + {rate("system_netout")})'), "{{host}}")],
+          "Bps", 0, 49),
+    panel(f"Top {TOP} guests: disk I/O (read + write)", [(top(f'({rate("system_diskread")} + {rate("system_diskwrite")})'), "{{host}}")],
+          "Bps", 12, 49),
+    panel(f"Top {TOP} guests: CPU pressure", [(top(f'system_pressurecpusome{{{G}}}', by="max"), "{{host}}")], "percent", 0, 57,
+          description="Share of time the guest had work waiting for CPU. Above ~10% sustained, it is short on CPU."),
+    panel(f"Top {TOP} guests: I/O pressure", [(top(f'system_pressureiosome{{{G}}}', by="max"), "{{host}}")], "percent", 12, 57,
+          description="Share of time the guest was stalled waiting on disk."),
 ])
 
 

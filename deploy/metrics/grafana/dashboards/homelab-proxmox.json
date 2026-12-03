@@ -46,16 +46,16 @@
           "uid": "victoriametrics"
         },
         "query": {
-          "query": "label_values(system_cpu{object=~\"qemu|lxc\",nodename=\"$node\"}, host)",
+          "query": "query_result(system_uptime{object=~\"qemu|lxc\",nodename=\"$node\"} > 0)",
           "refId": "guest"
         },
-        "definition": "label_values(system_cpu{object=~\"qemu|lxc\",nodename=\"$node\"}, host)",
+        "definition": "query_result(system_uptime{object=~\"qemu|lxc\",nodename=\"$node\"} > 0)",
         "refresh": 2,
         "sort": 1,
         "multi": true,
         "includeAll": true,
         "allValue": ".*",
-        "regex": "",
+        "regex": "/\\bhost=\"([^\"]+)\"/",
         "current": {},
         "options": [],
         "hide": 0
@@ -66,7 +66,7 @@
     {
       "id": 1,
       "type": "row",
-      "title": "Node $node",
+      "title": "All nodes",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -78,7 +78,7 @@
     },
     {
       "id": 2,
-      "type": "timeseries",
+      "type": "stat",
       "title": "CPU",
       "datasource": {
         "type": "prometheus",
@@ -87,6 +87,274 @@
       "gridPos": {
         "x": 0,
         "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 70,
+                "color": "yellow"
+              },
+              {
+                "value": 90,
+                "color": "red"
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "cpustat_cpu{object=\"nodes\"} * 100",
+          "refId": "A",
+          "instant": false,
+          "legendFormat": "{{host}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Memory",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 70,
+                "color": "yellow"
+              },
+              {
+                "value": 90,
+                "color": "red"
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "100 * memory_memused{object=\"nodes\"} / memory_memtotal{object=\"nodes\"}",
+          "refId": "A",
+          "instant": false,
+          "legendFormat": "{{host}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Running guests",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "count by (nodename) (system_uptime{object=~\"qemu|lxc\"} > 0)",
+          "refId": "A",
+          "instant": false,
+          "legendFormat": "{{nodename}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Fullest storage",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 80,
+                "color": "yellow"
+              },
+              {
+                "value": 90,
+                "color": "red"
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "max by (nodename) (100 * system_used{object=\"storages\"} / (system_total{object=\"storages\"} > 0))",
+          "refId": "A",
+          "instant": false,
+          "legendFormat": "{{nodename}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "row",
+      "title": "Node $node",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "CPU",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
         "w": 12,
         "h": 8
       },
@@ -97,11 +365,48 @@
           "custom": {
             "lineWidth": 1,
             "fillOpacity": 10,
-            "showPoints": "never"
+            "showPoints": "never",
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
           },
-          "max": 100
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 70,
+                "color": "yellow"
+              },
+              {
+                "value": 90,
+                "color": "red"
+              }
+            ]
+          }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "cpu"
+            },
+            "properties": [
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -131,10 +436,11 @@
           "legendFormat": "iowait",
           "refId": "B"
         }
-      ]
+      ],
+      "description": "iowait: time the CPU sat idle waiting on disk. Sustained iowait points at slow storage."
     },
     {
-      "id": 3,
+      "id": 8,
       "type": "timeseries",
       "title": "Memory",
       "datasource": {
@@ -143,7 +449,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 1,
+        "y": 6,
         "w": 12,
         "h": 8
       },
@@ -157,7 +463,24 @@
             "showPoints": "never"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "total"
+            },
+            "properties": [
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -183,8 +506,8 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "memory_memtotal{object=\"nodes\",host=\"$node\"}",
-          "legendFormat": "total",
+          "expr": "memory_arcsize{object=\"nodes\",host=\"$node\"}",
+          "legendFormat": "ZFS ARC",
           "refId": "B"
         },
         {
@@ -195,34 +518,56 @@
           "expr": "memory_swapused{object=\"nodes\",host=\"$node\"}",
           "legendFormat": "swap used",
           "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "memory_memtotal{object=\"nodes\",host=\"$node\"}",
+          "legendFormat": "total",
+          "refId": "D"
         }
-      ]
+      ],
+      "description": "ZFS ARC is cache: it counts as used but is released when guests need memory."
     },
     {
-      "id": 4,
+      "id": 9,
       "type": "timeseries",
-      "title": "Network (per NIC)",
+      "title": "Network (in \u2191 out \u2193)",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
       },
       "gridPos": {
         "x": 0,
-        "y": 9,
+        "y": 14,
         "w": 12,
         "h": 8
       },
       "fieldConfig": {
         "defaults": {
           "unit": "Bps",
-          "min": 0,
           "custom": {
             "lineWidth": 1,
             "fillOpacity": 10,
             "showPoints": "never"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.transform",
+                "value": "negative-Y"
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -240,7 +585,7 @@
             "uid": "victoriametrics"
           },
           "expr": "rate(nics_receive{object=\"nodes\",host=\"$node\",instance!~\"lo|veth.*|tap.*|fwbr.*|fwpr.*|fwln.*|vmbr.*\"}[$__rate_interval])",
-          "legendFormat": "{{instance}} rx",
+          "legendFormat": "{{instance}} in",
           "refId": "A"
         },
         {
@@ -248,14 +593,14 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "-rate(nics_transmit{object=\"nodes\",host=\"$node\",instance!~\"lo|veth.*|tap.*|fwbr.*|fwpr.*|fwln.*|vmbr.*\"}[$__rate_interval])",
-          "legendFormat": "{{instance}} tx",
+          "expr": "rate(nics_transmit{object=\"nodes\",host=\"$node\",instance!~\"lo|veth.*|tap.*|fwbr.*|fwpr.*|fwln.*|vmbr.*\"}[$__rate_interval])",
+          "legendFormat": "{{instance}} out",
           "refId": "B"
         }
       ]
     },
     {
-      "id": 5,
+      "id": 10,
       "type": "timeseries",
       "title": "Load average",
       "datasource": {
@@ -264,7 +609,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 9,
+        "y": 14,
         "w": 12,
         "h": 8
       },
@@ -278,7 +623,24 @@
             "showPoints": "never"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "cores"
+            },
+            "properties": [
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -316,21 +678,97 @@
           "expr": "cpustat_avg15{object=\"nodes\",host=\"$node\"}",
           "legendFormat": "15m",
           "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "cpustat_cpus{object=\"nodes\",host=\"$node\"}",
+          "legendFormat": "cores",
+          "refId": "D"
         }
-      ]
+      ],
+      "description": "Load above the core count means work is queueing."
     },
     {
-      "id": 6,
-      "type": "timeseries",
-      "title": "Storage used %",
+      "id": 11,
+      "type": "bargauge",
+      "title": "Storage used",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
       },
       "gridPos": {
         "x": 0,
-        "y": 17,
-        "w": 24,
+        "y": 22,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 80,
+                "color": "yellow"
+              },
+              {
+                "value": 90,
+                "color": "red"
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "100 * system_used{object=\"storages\",nodename=\"$node\"} / (system_total{object=\"storages\",nodename=\"$node\"} > 0)",
+          "legendFormat": "{{host}} ({{type}})",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Storage used over time",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 12,
         "h": 8
       },
       "fieldConfig": {
@@ -340,9 +778,29 @@
           "custom": {
             "lineWidth": 1,
             "fillOpacity": 10,
-            "showPoints": "never"
+            "showPoints": "never",
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
           },
-          "max": 100
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 80,
+                "color": "yellow"
+              },
+              {
+                "value": 90,
+                "color": "red"
+              }
+            ]
+          }
         },
         "overrides": []
       },
@@ -361,36 +819,318 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "100 * system_used{object=\"storages\",nodename=\"$node\"} / system_total{object=\"storages\",nodename=\"$node\"}",
+          "expr": "100 * system_used{object=\"storages\",nodename=\"$node\"} / (system_total{object=\"storages\",nodename=\"$node\"} > 0)",
           "legendFormat": "{{host}}",
           "refId": "A"
         }
       ]
     },
     {
-      "id": 7,
+      "id": 13,
       "type": "row",
-      "title": "Guests",
+      "title": "Running guests on $node",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 25,
+        "y": 30,
         "w": 24,
         "h": 1
       },
       "panels": []
     },
     {
-      "id": 8,
-      "type": "timeseries",
-      "title": "Guest CPU",
+      "id": 14,
+      "type": "table",
+      "title": "Running guests (now)",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
       },
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 31,
+        "w": 24,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "green"
+                    },
+                    {
+                      "value": 70,
+                      "color": "yellow"
+                    },
+                    {
+                      "value": 90,
+                      "color": "red"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Memory"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "green"
+                    },
+                    {
+                      "value": 70,
+                      "color": "yellow"
+                    },
+                    {
+                      "value": 90,
+                      "color": "red"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Disk"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "green"
+                    },
+                    {
+                      "value": 80,
+                      "color": "yellow"
+                    },
+                    {
+                      "value": 90,
+                      "color": "red"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Net in"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "Bps"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Net out"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "Bps"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Uptime"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "CPU",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "nodename": true,
+              "__name__": true
+            },
+            "indexByName": {
+              "host": 0,
+              "object": 1,
+              "vmid": 2
+            },
+            "renameByName": {
+              "host": "guest",
+              "object": "type",
+              "Value #A": "CPU",
+              "Value #B": "Memory",
+              "Value #C": "Disk",
+              "Value #D": "Net in",
+              "Value #E": "Net out",
+              "Value #F": "Uptime"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "(system_cpu{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} * 100) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0)",
+          "refId": "A",
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "(100 * system_mem{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} / (system_maxmem{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0)) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0)",
+          "refId": "B",
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "(100 * system_disk{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} / (system_maxdisk{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0)) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0)",
+          "refId": "C",
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "(rate(system_netin{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval])) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0)",
+          "refId": "D",
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "(rate(system_netout{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval])) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0)",
+          "refId": "E",
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "(system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} * 1) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0)",
+          "refId": "F",
+          "format": "table",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Top 5 guests: CPU",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 41,
         "w": 12,
         "h": 8
       },
@@ -421,23 +1161,23 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "system_cpu{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} * 100",
+          "expr": "(system_cpu{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} * 100) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0) and on(vmid) topk(5, avg_over_time(((system_cpu{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} * 100) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0))[$__range:]))",
           "legendFormat": "{{host}}",
           "refId": "A"
         }
       ]
     },
     {
-      "id": 9,
+      "id": 16,
       "type": "timeseries",
-      "title": "Guest memory",
+      "title": "Top 5 guests: memory",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
       },
       "gridPos": {
         "x": 12,
-        "y": 26,
+        "y": 41,
         "w": 12,
         "h": 8
       },
@@ -468,23 +1208,23 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "system_mem{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}",
+          "expr": "(system_mem{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0) and on(vmid) topk(5, avg_over_time(((system_mem{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0))[$__range:]))",
           "legendFormat": "{{host}}",
           "refId": "A"
         }
       ]
     },
     {
-      "id": 10,
+      "id": 17,
       "type": "timeseries",
-      "title": "Guest network",
+      "title": "Top 5 guests: network (in + out)",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
       },
       "gridPos": {
         "x": 0,
-        "y": 34,
+        "y": 49,
         "w": 12,
         "h": 8
       },
@@ -515,32 +1255,23 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "rate(system_netin{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval])",
-          "legendFormat": "{{host}} rx",
+          "expr": "((rate(system_netin{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]) + rate(system_netout{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]))) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0) and on(vmid) topk(5, avg_over_time((((rate(system_netin{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]) + rate(system_netout{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]))) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0))[$__range:]))",
+          "legendFormat": "{{host}}",
           "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "expr": "-rate(system_netout{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval])",
-          "legendFormat": "{{host}} tx",
-          "refId": "B"
         }
       ]
     },
     {
-      "id": 11,
+      "id": 18,
       "type": "timeseries",
-      "title": "Guest disk I/O",
+      "title": "Top 5 guests: disk I/O (read + write)",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
       },
       "gridPos": {
         "x": 12,
-        "y": 34,
+        "y": 49,
         "w": 12,
         "h": 8
       },
@@ -571,20 +1302,107 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "rate(system_diskread{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval])",
-          "legendFormat": "{{host}} read",
+          "expr": "((rate(system_diskread{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]) + rate(system_diskwrite{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]))) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0) and on(vmid) topk(5, avg_over_time((((rate(system_diskread{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]) + rate(system_diskwrite{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval]))) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0))[$__range:]))",
+          "legendFormat": "{{host}}",
           "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Top 5 guests: CPU pressure",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 57,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
         },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
         {
           "datasource": {
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "-rate(system_diskwrite{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}[$__rate_interval])",
-          "legendFormat": "{{host}} write",
-          "refId": "B"
+          "expr": "(system_pressurecpusome{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0) and on(vmid) topk(5, max_over_time(((system_pressurecpusome{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0))[$__range:]))",
+          "legendFormat": "{{host}}",
+          "refId": "A"
         }
-      ]
+      ],
+      "description": "Share of time the guest had work waiting for CPU. Above ~10% sustained, it is short on CPU."
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Top 5 guests: I/O pressure",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 57,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "(system_pressureiosome{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0) and on(vmid) topk(5, max_over_time(((system_pressureiosome{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"}) and on(vmid) (system_uptime{object=~\"qemu|lxc\",nodename=\"$node\",host=~\"$guest\"} > 0))[$__range:]))",
+          "legendFormat": "{{host}}",
+          "refId": "A"
+        }
+      ],
+      "description": "Share of time the guest was stalled waiting on disk."
     }
   ],
   "editable": true
