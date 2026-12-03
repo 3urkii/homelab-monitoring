@@ -9,21 +9,57 @@ Grafana :3001 ──── PromQL ───▶ VictoriaMetrics
 dashboard /api/history ─────▶ VictoriaMetrics (Proxmox machines only)
 ```
 
-## 1. Start the stack
+## 1. Install the stack
 
-On a Docker host or a dedicated LXC. For Docker in an unprivileged LXC, set **Options → Features → nesting, keyctl**.
+### Option A: native, in the dashboard's LXC (recommended)
+
+This needs no Docker and no changes to the container's settings. Run it in the dashboard LXC, from the repo checkout:
+
+```bash
+cd /opt/homelab-monitoring && git pull
+sudo ./deploy/metrics/install-native.sh
+```
+
+The script:
+
+- Installs VictoriaMetrics to `/usr/local/bin` with its data in `/var/lib/victoria-metrics`.
+- Installs Grafana from Grafana's apt repository.
+- Creates `victoriametrics` and `grafana-server` systemd services.
+- Sets up the data source and the dashboards.
+
+Run it again any time to upgrade VictoriaMetrics or re-sync dashboards from the repo. `VM_VERSION`, `VM_RETENTION`, `GRAFANA_PORT` and `GRAFANA_ANONYMOUS` override the defaults (see the top of the script).
+
+**Size the LXC for it.** Add about 512 MB of RAM and 10–20 GB of disk for a year of data: **Resources → Memory / Root Disk → Resize**.
+
+Logs:
+
+```bash
+journalctl -u victoriametrics -f
+```
+
+```bash
+journalctl -u grafana-server -f
+```
+
+### Option B: Docker, on a separate host
 
 ```bash
 cd deploy/metrics
 docker compose up -d
 ```
 
+For Docker in an unprivileged LXC, turn on **Options → Features → nesting, keyctl**.
+
+### Either way
+
 Then open these to check it's running:
 
 - `http://<metrics-host>:8428/vmui`: VictoriaMetrics' query UI
-- `http://<metrics-host>:3001`: Grafana. The default login is admin/admin and you'll be asked to change it. Anonymous read-only access is on, so the dashboard's Grafana links open without a login. Turn it off in `docker-compose.yml` if Grafana is reachable from outside your LAN.
+- `http://<metrics-host>:3001`: Grafana. The default login is admin/admin and you'll be asked to change it. Anonymous read-only access is on, so the dashboard's Grafana links open without a login. Turn it off (`GRAFANA_ANONYMOUS=false`, or edit `docker-compose.yml`) if Grafana is reachable from outside your LAN.
 
-Data is kept for 1 year (`-retentionPeriod`). Expect roughly tens of MB per guest per year.
+Data is kept for 1 year. Expect roughly tens of MB per guest per year.
+
+`<metrics-host>` in the steps below is the dashboard LXC's IP if you chose Option A.
 
 ## 2. Point Proxmox at it
 

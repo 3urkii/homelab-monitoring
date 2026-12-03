@@ -88,7 +88,7 @@ A background rollup runs every 5 minutes: data aging out of a tier is averaged i
 
 ## Metrics stack: VictoriaMetrics, Grafana, TrueNAS (optional)
 
-`deploy/metrics/` holds a docker-compose stack with VictoriaMetrics and Grafana. Proxmox pushes into it with its built-in **Metric Server**, and TrueNAS SCALE with its **Graphite reporting exporter**, so neither needs an agent. Grafana comes with a Proxmox dashboard and a TrueNAS dashboard already set up.
+`deploy/metrics/` sets up VictoriaMetrics and Grafana. Install them natively in the dashboard LXC with `install-native.sh`, or with docker-compose on another host. Proxmox pushes into it with its built-in **Metric Server**, and TrueNAS SCALE with its **Graphite reporting exporter**, so neither needs an agent. Grafana comes with a Proxmox dashboard and a TrueNAS dashboard already set up.
 
 When `config.metrics` is set:
 
