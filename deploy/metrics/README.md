@@ -148,6 +148,17 @@ The dashboard reads pool health and TrueNAS alerts from the TrueNAS API directly
 
 This needs TrueNAS SCALE 25.04 or later, which has the `/api/current` JSON-RPC endpoint.
 
+The TrueNAS API doesn't report CPU usage, memory in use or network rates. With `metrics.victoria` set (step 5), the card reads them from the Graphite export in step 3:
+
+- **Memory used** leaves out the ZFS ARC, matching what TrueNAS calls "services". ARC is cache that ZFS gives back when apps need memory, so counting it would show the NAS as almost full all the time.
+- **Network** is the total over physical interfaces; Docker bridges are left out.
+
+The card looks these values up under the NAS hostname. If the exporter's **Namespace** is something else, set `graphiteNamespace` on the machine to match. If they stay blank, the dashboard log says what it looked for:
+
+```bash
+journalctl -u homelab-dashboard | grep truenas
+```
+
 ## 5. Turn it on in the dashboard
 
 In `config.js`:
