@@ -97,7 +97,24 @@ You should see `cpustat_cpu`, `memory_memused`, `nics_receive`, `system_cpu`, `s
 | Prefix | `truenas` |
 | Namespace | your NAS hostname |
 
-The exported metric names differ between SCALE releases. The **TrueNAS** Grafana dashboard therefore has a metric picker. It lists every `truenas.*` series, and the `filter` box narrows the list, for example to a pool name. Pick the series you want, rearrange the panels, and save.
+The **TrueNAS** Grafana dashboard is built for SCALE 25.x's export. Its panels:
+
+- **Overview:** uptime, pool used %, ARC size, hottest disk and CPU temperature
+- **Disks:** temperature (warning lines at 45 °C and 55 °C), throughput, busy time and IOPS, one line per disk
+- **Pool & memory:** pool usage, memory used compared with ZFS ARC, and ARC hit ratio
+- **CPU & network:** usage per core, temperature, load average, and traffic per interface (Docker bridges are left out)
+
+Disks show by serial number. To give them friendly names, fill in `DISK_NAMES` at the top of `grafana/build-dashboards.py` with serials from **Storage → Disks**. Then regenerate the dashboards:
+
+```bash
+python3 deploy/metrics/grafana/build-dashboards.py
+```
+
+Then rerun `install-native.sh` to copy the dashboards into Grafana, which reloads them within about 10 s. Don't edit the JSON files directly: the generator overwrites them.
+
+If you edit a dashboard in Grafana's UI, the next reinstall overwrites your changes. Use **Save as** to keep your own copy.
+
+For anything not on a panel, open the collapsed **Explore** row and choose series under **explore metric** at the top of the dashboard. Leave out `cgroup_*` (per-app containers), `services`, `nfsd` and the `net_*` status flags; they're mostly noise.
 
 ## 4. Live pool and alert status on the dashboard
 

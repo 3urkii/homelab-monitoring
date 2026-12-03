@@ -15,8 +15,31 @@
   "templating": {
     "list": [
       {
-        "name": "pool",
-        "label": "filter (e.g. a pool name)",
+        "name": "ns",
+        "label": "host",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+        },
+        "query": {
+          "query": "label_values({__name__=~\"truenas\\\\..*\"}, __name__)",
+          "refId": "ns"
+        },
+        "definition": "label_values({__name__=~\"truenas\\\\..*\"}, __name__)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false,
+        "allValue": null,
+        "regex": "/^truenas\\.([^.]+)\\./",
+        "current": {},
+        "options": [],
+        "hide": 0
+      },
+      {
+        "name": "filter",
+        "label": "explore filter",
         "type": "textbox",
         "query": "",
         "current": {
@@ -27,17 +50,17 @@
       },
       {
         "name": "metric",
-        "label": "metric",
+        "label": "explore metric",
         "type": "query",
         "datasource": {
           "type": "prometheus",
           "uid": "victoriametrics"
         },
         "query": {
-          "query": "label_values({__name__=~\"truenas\\\\..*$pool.*\"}, __name__)",
+          "query": "label_values({__name__=~\"truenas\\\\.$ns\\\\..*$filter.*\"}, __name__)",
           "refId": "metric"
         },
-        "definition": "label_values({__name__=~\"truenas\\\\..*$pool.*\"}, __name__)",
+        "definition": "label_values({__name__=~\"truenas\\\\.$ns\\\\..*$filter.*\"}, __name__)",
         "refresh": 2,
         "sort": 1,
         "multi": true,
@@ -52,76 +75,380 @@
   },
   "panels": [
     {
-      "id": 12,
-      "type": "timeseries",
-      "title": "$metric",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
+      "id": 13,
+      "type": "row",
+      "title": "Overview",
+      "collapsed": false,
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 12,
-        "h": 8
+        "w": 24,
+        "h": 1
       },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0,
-          "custom": {
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "never"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "expr": "{__name__=~\"$metric\"}",
-          "legendFormat": "{{__name__}}",
-          "refId": "A"
-        }
-      ],
-      "repeat": "metric",
-      "repeatDirection": "h"
+      "panels": []
     },
     {
-      "id": 13,
-      "type": "timeseries",
-      "title": "CPU (matches *cpu*)",
+      "id": 14,
+      "type": "stat",
+      "title": "Uptime",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
       },
       "gridPos": {
         "x": 0,
-        "y": 8,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "{__name__=\"truenas.$ns.system.uptime.uptime\"}",
+          "refId": "A",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "gauge",
+      "title": "Pool used",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 5,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 80,
+                "color": "yellow"
+              },
+              {
+                "value": 90,
+                "color": "red"
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "100 * {__name__=\"truenas.$ns.truenas_pool.usage.used\"} / {__name__=\"truenas.$ns.truenas_pool.usage.total\"}",
+          "refId": "A",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "stat",
+      "title": "ARC size",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "{__name__=\"truenas.$ns.truenas_arcstats.size.size\"}",
+          "refId": "A",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "stat",
+      "title": "Hottest disk",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 45,
+                "color": "yellow"
+              },
+              {
+                "value": 55,
+                "color": "red"
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "max({__name__=~\"truenas\\\\.$ns\\\\.truenas_disk_temp\\\\..*\\\\.temp\"})",
+          "refId": "A",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "stat",
+      "title": "CPU temperature",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 70,
+                "color": "yellow"
+              },
+              {
+                "value": 85,
+                "color": "red"
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "{__name__=\"truenas.$ns.cputemp.temperatures.cpu\"}",
+          "refId": "A",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "type": "row",
+      "title": "Disks",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Disk temperature",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
         "w": 12,
         "h": 8
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "celsius",
           "min": 0,
           "custom": {
             "lineWidth": 1,
             "fillOpacity": 10,
-            "showPoints": "never"
+            "showPoints": "never",
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 45,
+                "color": "yellow"
+              },
+              {
+                "value": 55,
+                "color": "red"
+              }
+            ]
           }
         },
         "overrides": []
@@ -141,24 +468,221 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "{__name__=~\"truenas\\\\..*cpu.*(user|system).*\"}",
-          "legendFormat": "{{__name__}}",
+          "expr": "label_replace({__name__=~\"truenas\\\\.$ns\\\\.truenas_disk_temp\\\\..*\\\\.temp\"}, \"disk\", \"$1\", \"__name__\", \".*_serial_lunid_([^_]+)_.*\")",
+          "legendFormat": "{{disk}}",
           "refId": "A"
         }
       ]
     },
     {
-      "id": 14,
+      "id": 21,
       "type": "timeseries",
-      "title": "ARC / memory (matches *arc*|*mem*)",
+      "title": "Disk throughput (read \u2191 write \u2193)",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
       },
       "gridPos": {
         "x": 12,
-        "y": 8,
+        "y": 6,
         "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "KiBs",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.transform",
+                "value": "negative-Y"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "label_replace({__name__=~\"truenas\\\\.$ns\\\\.truenas_disk_stats\\\\._serial_lunid_[^.]+\\\\.reads\"}, \"disk\", \"$1\", \"__name__\", \".*_serial_lunid_([^_]+)_.*\")",
+          "legendFormat": "{{disk}} read",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "label_replace({__name__=~\"truenas\\\\.$ns\\\\.truenas_disk_stats\\\\._serial_lunid_[^.]+\\\\.writes\"}, \"disk\", \"$1\", \"__name__\", \".*_serial_lunid_([^_]+)_.*\")",
+          "legendFormat": "{{disk}} write",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Disk busy",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "label_replace({__name__=~\"truenas\\\\.$ns\\\\.truenas_disk_stats\\\\.busy\\\\..*\\\\.busy\"}, \"disk\", \"$1\", \"__name__\", \".*_serial_lunid_([^_]+)_.*\")",
+          "legendFormat": "{{disk}}",
+          "refId": "A"
+        }
+      ],
+      "description": "Milliseconds per second the disk was busy: 1000 ms means 100% busy."
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Disk IOPS (read \u2191 write \u2193)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "iops",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.transform",
+                "value": "negative-Y"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "label_replace({__name__=~\"truenas\\\\.$ns\\\\.truenas_disk_stats\\\\.ops\\\\..*\\\\.read_ops\"}, \"disk\", \"$1\", \"__name__\", \".*_serial_lunid_([^_]+)_.*\")",
+          "legendFormat": "{{disk}} read",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "label_replace({__name__=~\"truenas\\\\.$ns\\\\.truenas_disk_stats\\\\.ops\\\\..*\\\\.write_ops\"}, \"disk\", \"$1\", \"__name__\", \".*_serial_lunid_([^_]+)_.*\")",
+          "legendFormat": "{{disk}} write",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "type": "row",
+      "title": "Pool & memory",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Pool usage",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 8,
         "h": 8
       },
       "fieldConfig": {
@@ -171,6 +695,162 @@
             "showPoints": "never"
           }
         },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "total"
+            },
+            "properties": [
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "{__name__=\"truenas.$ns.truenas_pool.usage.used\"}",
+          "legendFormat": "used",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "{__name__=\"truenas.$ns.truenas_pool.usage.total\"}",
+          "legendFormat": "total",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "Memory",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 23,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "total"
+            },
+            "properties": [
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "{__name__=\"truenas.$ns.truenas_meminfo.total.total\"} - {__name__=\"truenas.$ns.truenas_meminfo.available.available\"}",
+          "legendFormat": "used",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "{__name__=\"truenas.$ns.truenas_arcstats.size.size\"}",
+          "legendFormat": "ZFS ARC",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "{__name__=\"truenas.$ns.truenas_meminfo.total.total\"}",
+          "legendFormat": "total",
+          "refId": "C"
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "ARC hit ratio",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 23,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "max": 100
+        },
         "overrides": []
       },
       "options": {
@@ -188,29 +868,211 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "{__name__=~\"truenas\\\\..*(arc|mem).*(size|used).*\"}",
-          "legendFormat": "{{__name__}}",
+          "expr": "{__name__=\"truenas.$ns.truenas_arcstats.ddh_p.ddh\"}",
+          "legendFormat": "data",
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "{__name__=\"truenas.$ns.truenas_arcstats.dmh_p.dmh\"}",
+          "legendFormat": "metadata",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "{__name__=\"truenas.$ns.truenas_arcstats.l2hit_p.l2hit\"}",
+          "legendFormat": "L2ARC",
+          "refId": "C"
         }
-      ]
+      ],
+      "description": "Share of reads served from RAM (ARC) or the L2ARC cache device. Higher is better."
     },
     {
-      "id": 15,
+      "id": 28,
+      "type": "row",
+      "title": "CPU & network",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 29,
       "type": "timeseries",
-      "title": "Disk temperatures (matches *temp*)",
+      "title": "CPU usage",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
       },
       "gridPos": {
         "x": 0,
-        "y": 16,
-        "w": 24,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "max": 100
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "cpu"
+            },
+            "properties": [
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "label_replace({__name__=~\"truenas\\\\.$ns\\\\.truenas_cpu_usage\\\\.cpu\\\\.cpu[0-9]*\"}, \"core\", \"$1\", \"__name__\", \".*\\\\.(cpu[0-9]*)$\")",
+          "legendFormat": "{{core}}",
+          "refId": "A"
+        }
+      ],
+      "description": "'cpu' is the whole CPU; cpu0\u2026 are individual cores."
+    },
+    {
+      "id": 30,
+      "type": "timeseries",
+      "title": "CPU temperature",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
         "h": 8
       },
       "fieldConfig": {
         "defaults": {
           "unit": "celsius",
+          "min": 0,
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 70,
+                "color": "yellow"
+              },
+              {
+                "value": 85,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "cpu"
+            },
+            "properties": [
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "label_replace({__name__=~\"truenas\\\\.$ns\\\\.cputemp\\\\.temperatures\\\\.cpu[0-9]*\"}, \"core\", \"$1\", \"__name__\", \".*\\\\.(cpu[0-9]*)$\")",
+          "legendFormat": "{{core}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
+      "title": "Load average",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
           "min": 0,
           "custom": {
             "lineWidth": 1,
@@ -235,9 +1097,140 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "{__name__=~\"truenas\\\\..*temp.*\"}",
-          "legendFormat": "{{__name__}}",
+          "expr": "label_replace({__name__=~\"truenas\\\\.$ns\\\\.system\\\\.load\\\\.load[0-9]+\"}, \"period\", \"$1\", \"__name__\", \".*\\\\.load([0-9]+)$\")",
+          "legendFormat": "{{period}}m",
           "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "type": "timeseries",
+      "title": "Network (in \u2191 out \u2193)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Kbits",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.transform",
+                "value": "negative-Y"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "label_replace({__name__=~\"truenas\\\\.$ns\\\\.net\\\\.[^.]+\\\\.received\", __name__!~\".*\\\\.net\\\\.(br_|veth|docker|lo\\\\.).*\"}, \"iface\", \"$1\", \"__name__\", \".*\\\\.net\\\\.([^.]+)\\\\..*\")",
+          "legendFormat": "{{iface}} in",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "label_replace({__name__=~\"truenas\\\\.$ns\\\\.net\\\\.[^.]+\\\\.sent\", __name__!~\".*\\\\.net\\\\.(br_|veth|docker|lo\\\\.).*\"}, \"iface\", \"$1\", \"__name__\", \".*\\\\.net\\\\.([^.]+)\\\\..*\")",
+          "legendFormat": "{{iface}} out",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "type": "row",
+      "title": "Explore: any TrueNAS metric (set 'explore filter' / 'explore metric' above)",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 12,
+          "type": "timeseries",
+          "title": "$metric",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 49,
+            "w": 12,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoriametrics"
+              },
+              "expr": "{__name__=~\"$metric\"}",
+              "legendFormat": "{{__name__}}",
+              "refId": "A"
+            }
+          ],
+          "repeat": "metric",
+          "repeatDirection": "h"
         }
       ]
     }

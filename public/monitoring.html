@@ -940,9 +940,8 @@ function grafanaUrlFor(entity, range) {
   const uid = g.dashboards?.[type];
   if (!uid) return null;
   const params = new URLSearchParams({ from: `now-${range}`, to: 'now' });
-  if (type === 'truenas') {
-    if (entity.guest) params.set('var-pool', entity.guest);
-  } else {
+  // TrueNAS's export has no per-pool series, so its dashboard has no pool variable.
+  if (type !== 'truenas') {
     params.set('var-node', entity.machine);
     if (entity.guest) params.set('var-guest', entity.guest);
   }
