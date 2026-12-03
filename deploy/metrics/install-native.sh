@@ -40,8 +40,11 @@ apt-get install -y -qq curl ca-certificates gnupg tar >/dev/null
 
 # ── VictoriaMetrics ──────────────────────────────────────────────────────────
 if [[ -z "${VM_VERSION:-}" ]]; then
-  VM_VERSION="$(curl -fsSL https://api.github.com/repos/VictoriaMetrics/VictoriaMetrics/releases/latest \
-    | grep -m1 '"tag_name"' | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/')"
+  # Read the whole response before parsing it. Piping curl into something that
+  # exits early (grep -m1) makes curl fail with "(23) Failure writing output",
+  # which pipefail turns into a script failure.
+  RELEASE_JSON="$(curl -fsSL https://api.github.com/repos/VictoriaMetrics/VictoriaMetrics/releases/latest)"
+  VM_VERSION="$(printf '%s\n' "$RELEASE_JSON" | sed -nE 's/.*"tag_name": *"([^"]+)".*/\1/p' | head -n1)"
   [[ -n "$VM_VERSION" ]] || { echo "could not look up the latest VictoriaMetrics release; set VM_VERSION" >&2; exit 1; }
 fi
 
