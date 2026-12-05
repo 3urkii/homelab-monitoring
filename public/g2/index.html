@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Homelab</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; padding: 16px; background: #0b0f0c; color: #cfe8d4; font: 15px/1.4 system-ui, sans-serif; }
+    h1 { font-size: 18px; margin: 0 0 4px; }
+    .meta { color: #7f9c86; font-size: 13px; margin: 0 0 12px; }
+    #mirror { background: #000; color: #6dff8a; font: 14px/1.35 ui-monospace, Menlo, monospace;
+      padding: 12px; border-radius: 8px; white-space: pre-wrap; aspect-ratio: 2 / 1; overflow: auto; margin: 0; }
+    .row { display: flex; gap: 8px; margin-top: 12px; }
+    button { flex: 1; padding: 12px; font-size: 15px; border-radius: 8px; border: 1px solid #2c4a33; background: #13201a; color: inherit; }
+    .help { color: #7f9c86; font-size: 13px; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <h1>Homelab on G2</h1>
+  <p class="meta"><span id="bridge">waiting for glasses...</span> · <span id="status">loading...</span></p>
+  <pre id="mirror"></pre>
+  <div class="row">
+    <button id="prev">&larr; prev</button>
+    <button id="refresh">refresh</button>
+    <button id="next">next &rarr;</button>
+  </div>
+  <p class="help">On the glasses: swipe to change page, tap to refresh, double tap to close.</p>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

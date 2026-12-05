@@ -12,6 +12,7 @@
     "node": ">=20.0.0"
   },
   "dependencies": {
+    "@evenrealities/even_hub_sdk": "^0.0.16",
     "better-sqlite3": "^12.9.0",
     "express": "^4.19.2",
     "ws": "^8.20.0"

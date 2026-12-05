@@ -12,6 +12,7 @@ const { HAClient, pctToBrightness } = require('./lib/home_assistant.js');
 const { validateTvConfig, trackedEntitiesFromTv, resolveShortcut, buildTvSnapshot } = require('./lib/tv.js');
 const { validateTrainerConfig, buildSystemPrompt, parseTrainerReply, validateMessages, TRAINER_SCHEMA, OllamaClient } = require('./lib/spanish_trainer.js');
 const { SseBroker } = require('./lib/sse_broker.js');
+const { buildG2Pages } = require('./lib/g2_pages.js');
 const { normalizeServersConfig, validateServersConfig, checkCommand, isValidUsername, stripColorCodes, parseWhitelistList, classifyWhitelistResponse, DEFAULT_COMMAND_ALLOWLIST, McLogRelay } = require('./lib/minecraft.js');
 const { McSampler } = require('./lib/mc_sampler.js');
 const { rconExec } = require('./lib/rcon.js');
@@ -387,8 +388,27 @@ function main() {
     }
   });
 
+  // Even Realities G2 glasses plugin. The page itself is public/g2/ (served by
+  // express.static below); these routes give it pre-formatted text pages and
+  // the SDK module. CORS is only for a packaged .ehpk, which loads from the
+  // Even app rather than from this origin; dev-mode sideloading is same-origin.
+  const g2Cors = config.g2?.corsOrigin ?? null;
+  app.get('/api/g2/pages', (_req, res) => {
+    if (g2Cors) res.set('Access-Control-Allow-Origin', g2Cors);
+    res.set('Cache-Control', 'no-store');
+    res.json(buildG2Pages(poller.getState(), alertManager ? alertManager.getActive() : []));
+  });
+  app.get('/g2/even_hub_sdk.js', (_req, res) => {
+    try {
+      const cjs = require.resolve('@evenrealities/even_hub_sdk');
+      res.type('application/javascript').sendFile(path.join(path.dirname(cjs), 'index.js'));
+    } catch {
+      res.status(404).type('text/plain').send('Run `npm install` to fetch @evenrealities/even_hub_sdk');
+    }
+  });
+
   if (config.homeAssistant) {
-    app.get('/lights', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'lights.html')));
+    app.get('/lights',(_req, res) => res.sendFile(path.join(__dirname, 'public', 'lights.html')));
 
     app.get('/api/lights', (_req, res) => {
       if (!haClient.isConnected()) {

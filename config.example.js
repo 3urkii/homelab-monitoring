@@ -226,6 +226,14 @@ module.exports = {
   //   gateway: "192.168.1.1",      // shown on the tile
   // },
 
+  // Even Realities G2 glasses plugin (public/g2/, see README "G2 glasses").
+  // Dev-mode sideloading needs nothing here. Only a packaged .ehpk loads from
+  // outside this origin, so only it needs CORS on /api/g2/pages (read-only
+  // status). '*' also lets any web page your browser opens read that status.
+  // g2: {
+  //   corsOrigin: "*",
+  // },
+
   // Alerting via ntfy. Remove this block (or leave it out) to disable alerts.
   // ntfy topics are their own auth — keep the URL private.
   alerts: {

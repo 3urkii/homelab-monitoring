@@ -6,6 +6,7 @@ const { Storage, METRIC_COLUMNS } = require('./lib/storage.js');
 const { SseBroker } = require('./lib/sse_broker.js');
 const { checkCommand, isValidUsername, DEFAULT_COMMAND_ALLOWLIST } = require('./lib/minecraft.js');
 const { CameraStream } = require('./lib/camera.js');
+const { buildG2Pages } = require('./lib/g2_pages.js');
 const { spawn } = require('node:child_process');
 
 const RANGE_PRESETS = {
@@ -521,6 +522,15 @@ const mockAlertHistory = [
   { ts: Date.now() - 24 * 3600_000, kind: 'resolved', machine: 'nas',         guest: null,        metric: 'diskPct', value: 70, threshold: 85 },
 ];
 app.get('/api/alerts/active', (_req, res) => res.json({ active: mockActiveAlerts }));
+// G2 glasses plugin (public/g2/). Same routes as server.js, open CORS for .ehpk testing.
+app.get('/api/g2/pages', (_req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.json(buildG2Pages(poller.getState(), mockActiveAlerts));
+});
+app.get('/g2/even_hub_sdk.js', (_req, res) => {
+  const cjs = require.resolve('@evenrealities/even_hub_sdk');
+  res.type('application/javascript').sendFile(path.join(path.dirname(cjs), 'index.js'));
+});
 app.get('/api/alerts', (req, res) => {
   const limit = Math.min(500, Math.max(1, parseInt(req.query.limit ?? '100', 10) || 100));
   res.json({ events: mockAlertHistory.slice(0, limit) });
