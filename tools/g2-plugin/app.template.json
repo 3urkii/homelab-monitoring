@@ -1,0 +1,18 @@
+{
+  "package_id": "com.homelab.dashboard",
+  "name": "Homelab",
+  "version": "0.1.0",
+  "edition": "202601",
+  "description": "Homelab dashboard status on your glasses",
+  "tagline": "Proxmox, TrueNAS and alerts at a glance",
+  "entrypoint": "index.html",
+  "min_sdk_version": "0.0.16",
+  "supported_languages": ["en"],
+  "permissions": [
+    {
+      "name": "network",
+      "desc": "Reads status pages from your homelab dashboard on the local network.",
+      "whitelist": []
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+{
+  "card": {
+    "containerTotalNum": 5,
+    "textObject": [
+      {
+        "containerID": 1,
+        "containerName": "title",
+        "xPosition": 12,
+        "yPosition": 8,
+        "width": 328,
+        "height": 28,
+        "content": ""
+      },
+      {
+        "containerID": 2,
+        "containerName": "alerts",
+        "xPosition": 12,
+        "yPosition": 36,
+        "width": 328,
+        "height": 28,
+        "content": ""
+      },
+      {
+        "containerID": 3,
+        "containerName": "names",
+        "xPosition": 12,
+        "yPosition": 76,
+        "width": 170,
+        "height": 208,
+        "content": ""
+      },
+      {
+        "containerID": 4,
+        "containerName": "cpu",
+        "xPosition": 188,
+        "yPosition": 76,
+        "width": 76,
+        "height": 208,
+        "content": ""
+      },
+      {
+        "containerID": 5,
+        "containerName": "mem",
+        "xPosition": 268,
+        "yPosition": 76,
+        "width": 76,
+        "height": 208,
+        "content": ""
+      }
+    ],
+    "imageObject": []
+  },
+  "expanded": {
+    "containerTotalNum": 7,
+    "textObject": [
+      {
+        "containerID": 1,
+        "containerName": "title",
+        "xPosition": 16,
+        "yPosition": 8,
+        "width": 544,
+        "height": 28,
+        "content": ""
+      },
+      {
+        "containerID": 2,
+        "containerName": "alerts",
+        "xPosition": 16,
+        "yPosition": 36,
+        "width": 544,
+        "height": 28,
+        "content": ""
+      },
+      {
+        "containerID": 3,
+        "containerName": "names",
+        "xPosition": 16,
+        "yPosition": 76,
+        "width": 176,
+        "height": 208,
+        "content": ""
+      },
+      {
+        "containerID": 4,
+        "containerName": "cpu",
+        "xPosition": 196,
+        "yPosition": 76,
+        "width": 72,
+        "height": 208,
+        "content": ""
+      },
+      {
+        "containerID": 5,
+        "containerName": "mem",
+        "xPosition": 272,
+        "yPosition": 76,
+        "width": 72,
+        "height": 208,
+        "content": ""
+      },
+      {
+        "containerID": 6,
+        "containerName": "disk",
+        "xPosition": 348,
+        "yPosition": 76,
+        "width": 72,
+        "height": 208,
+        "content": ""
+      },
+      {
+        "containerID": 7,
+        "containerName": "top",
+        "xPosition": 424,
+        "yPosition": 76,
+        "width": 148,
+        "height": 208,
+        "content": ""
+      }
+    ],
+    "imageObject": []
+  }
+}

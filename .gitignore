@@ -7,3 +7,6 @@ data/
 graphify-out/
 .superpowers/
 .worktrees/
+tools/g2-plugin/dist/
+tools/g2-plugin/app.json
+*.ehpk

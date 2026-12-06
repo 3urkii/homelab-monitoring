@@ -376,6 +376,33 @@ page.
 - Commands to the same server are serialized (vanilla's RCON misbehaves
   under concurrency); different servers execute independently.
 
+## G2 glasses (Even Realities plugin)
+
+`public/g2/` is an [Even Hub](https://hub.evenrealities.com/) plugin that puts the dashboard on Even Realities G2 glasses. The plugin runs in the Even app on your phone, fetches `/api/g2/pages` from this server, and shows one text page at a time on the glasses:
+
+1. **Overview:** overall status, then CPU / memory / disk per machine and the number of firing alerts.
+2. **Alerts:** shown only while some are firing; oldest first, with how long each has been firing.
+3. **One page per machine:** host stats, uptime and load, network, then running guests by CPU (TrueNAS: pools with health). Long guest lists continue on the next page.
+
+On the glasses: **swipe** to change page, **tap** to refresh, **double tap** to close. It refreshes every 15 s on its own. The phone shows a mirror of the current page with the same controls.
+
+**Try it (dev mode, nothing to build).** The dashboard serves the plugin itself at `http://<this-host>:3000/g2/`. Your phone must be on the same network. On any machine with Node:
+
+```bash
+npx @evenrealities/evenhub-cli qr --url http://<this-host>:3000/g2/
+```
+
+Scan the QR code from the Even app's developer mode. Run `npm install` first so the server can serve the SDK at `/g2/even_hub_sdk.js`. With `npm run dev` the plugin shows mock data.
+
+**Dashboard widget.** The plugin also provides a widget for the glasses Dashboard (Even app 2.5.0+). The **Card** view shows overall status, the oldest firing alert, and CPU / memory per machine. The **Expanded** view adds disk use and the busiest guest (on TrueNAS: the least healthy or fullest pool). The Even app fetches `/api/g2/widget` itself every 60 s while the widget is on the Dashboard. The widget definition is `public/g2/widget/layout.json`, and `/g2/widget/manifest.json` is generated per request so that it points at this server. If the Even app reaches the dashboard at a different address than its data should come from (e.g. behind a reverse proxy), set `g2.publicUrl`. To preview it, open **Even Hub → profile → Developer hub → Widget preview** and scan the same QR code (`http://<this-host>:3000/g2/`, keep the trailing slash). Check both views, then use **Add to Dashboard**.
+
+**Permanent install (`.ehpk`).** A packaged plugin loads from the Even app rather than from this server, so it needs CORS:
+
+1. Add `g2: { corsOrigin: "*" }` to `config.js` and restart. This makes `/api/g2/pages` (read-only status) readable by any web page your browsers open, not just the plugin.
+2. Change `package_id` in `tools/g2-plugin/app.template.json` to your own reverse-domain ID.
+3. Run `tools/g2-plugin/build.sh http://<this-host>:3000`. It writes `tools/g2-plugin/homelab-g2.ehpk` with that URL baked in and whitelisted.
+4. Upload it in the Even Hub developer portal, or with `evenhub login` then `evenhub create homelab-g2.ehpk --name Homelab`, and install it from your beta channel.
+
 ## Known limitations
 
 - **QEMU VM disk usage** reports as `0 B / 0 B` unless `qemu-guest-agent` is installed inside the guest. LXC containers report correctly.
