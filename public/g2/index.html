@@ -13,6 +13,7 @@
       padding: 12px; border-radius: 8px; white-space: pre-wrap; aspect-ratio: 2 / 1; overflow: auto; margin: 0; }
     .row { display: flex; gap: 8px; margin-top: 12px; }
     button { flex: 1; padding: 12px; font-size: 15px; border-radius: 8px; border: 1px solid #2c4a33; background: #13201a; color: inherit; }
+    #log { margin-top: 8px; font: 12px/1.4 ui-monospace, Menlo, monospace; color: #9fbfa6; max-height: 40vh; overflow: auto; }
     .help { color: #7f9c86; font-size: 13px; margin-top: 16px; }
   </style>
 </head>
@@ -26,6 +27,7 @@
     <button id="next">next &rarr;</button>
   </div>
   <p class="help">On the glasses: swipe to change page, tap to refresh, double tap to close.</p>
+  <details open><summary class="help">diagnostics</summary><div id="log"></div></details>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

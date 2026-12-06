@@ -13,6 +13,10 @@ import {
   waitForEvenAppBridge,
   OsEventTypeList,
   StartUpPageCreateResult,
+  CreateStartUpPageContainer,
+  RebuildPageContainer,
+  TextContainerProperty,
+  TextContainerUpgrade,
 } from './even_hub_sdk.js';
 import { API_BASE } from './config.js';
 
@@ -27,6 +31,16 @@ let lastError = null;
 let shownText = '';
 let timer = null;
 let pushChain = Promise.resolve();
+let upgradeLogs = 0;
+
+// On-phone diagnostics: the glasses give no feedback when a call is rejected.
+function log(msg) {
+  const el = $('log');
+  const line = document.createElement('div');
+  line.textContent = `${new Date().toLocaleTimeString()} ${msg}`;
+  el.prepend(line);
+  while (el.childElementCount > 40) el.lastChild.remove();
+}
 
 function ago(iso) {
   if (!iso) return 'never';
@@ -51,8 +65,11 @@ function render() {
   shownText = text;
   // Serialize bridge calls so a fast swipe can't reorder updates.
   pushChain = pushChain
-    .then(() => bridge.textContainerUpgrade({ ...CONTAINER, content: text }))
-    .catch((err) => console.warn('[g2] text update failed', err));
+    .then(() => bridge.textContainerUpgrade(new TextContainerUpgrade({ ...CONTAINER, content: text })))
+    .then((ok) => {
+      if (!ok || upgradeLogs < 3) { upgradeLogs++; log(`text update: ${ok ? 'ok' : 'REJECTED'}`); }
+    })
+    .catch((err) => log(`text update error: ${err.message}`));
 }
 
 async function refresh() {
@@ -87,6 +104,7 @@ function step(delta) {
 function onHubEvent(event) {
   const e = event.textEvent ?? event.sysEvent;
   if (!e) return;
+  log(`event: ${event.textEvent ? 'text' : 'sys'} type=${e.eventType ?? 'none(click)'}`);
   // CLICK_EVENT is 0, and the host can omit a zero-valued field entirely.
   const type = e.eventType ?? OsEventTypeList.CLICK_EVENT;
   switch (type) {
@@ -115,31 +133,48 @@ async function main() {
   refresh();
   startTimer();
 
+  log('waiting for Even app bridge...');
   bridge = await waitForEvenAppBridge();
-  const page = {
-    containerTotalNum: 1,
-    textObject: [{
-      ...CONTAINER,
-      xPosition: 0,
-      yPosition: 0,
-      width: 576,
-      height: 288,
-      paddingLength: 4,
-      isEventCapture: 1,
-      content: compose(),
-    }],
-  };
-  const result = await bridge.createStartUpPageContainer(page);
-  if (result !== StartUpPageCreateResult.success) {
-    // Already created (e.g. the WebView reloaded): rebuild instead.
-    await bridge.rebuildPageContainer(page);
-  }
-  shownText = page.textObject[0].content;
+  log('bridge ready');
   bridge.onEvenHubEvent(onHubEvent);
-  $('bridge').textContent = 'glasses connected';
+  bridge.onLaunchSource((src) => log(`launched from: ${src}`));
+  bridge.onDeviceStatusChanged((st) => log(`glasses status: ${JSON.stringify(st)}`));
+  try {
+    const dev = await bridge.getDeviceInfo();
+    log(`device: ${dev ? JSON.stringify(dev) : 'none (glasses not connected to the app?)'}`);
+  } catch (err) {
+    log(`device info error: ${err.message}`);
+  }
+
+  const content = compose();
+  const textObject = [new TextContainerProperty({
+    ...CONTAINER,
+    xPosition: 0,
+    yPosition: 0,
+    width: 576,
+    height: 288,
+    borderWidth: 0,
+    borderColor: 2,
+    paddingLength: 4,
+    isEventCapture: 1,
+    content,
+  })];
+  const result = await bridge.createStartUpPageContainer(
+    new CreateStartUpPageContainer({ containerTotalNum: 1, textObject }));
+  const names = ['success', 'invalid', 'oversize', 'outOfMemory'];
+  log(`create page: ${names[result] ?? result}`);
+  let shown = result === StartUpPageCreateResult.success;
+  if (!shown) {
+    // Already created (e.g. the WebView reloaded): rebuild instead.
+    shown = await bridge.rebuildPageContainer(new RebuildPageContainer({ containerTotalNum: 1, textObject }));
+    log(`rebuild page: ${shown ? 'ok' : 'FAILED'}`);
+  }
+  shownText = content;
+  $('bridge').textContent = shown ? 'glasses page created' : 'glasses page FAILED (see log)';
   render();
 }
 
 main().catch((err) => {
   $('bridge').textContent = `glasses bridge unavailable: ${err.message}`;
+  log(`error: ${err.message}`);
 });
