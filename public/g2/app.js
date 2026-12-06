@@ -18,7 +18,7 @@ import {
   TextContainerProperty,
   TextContainerUpgrade,
 } from './even_hub_sdk.js';
-import { API_BASE } from './config.js';
+import { API_BASE } from './api-base.js';
 
 window.__g2Started = true;
 

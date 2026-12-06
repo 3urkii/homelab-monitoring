@@ -24,7 +24,7 @@ sdk="$root/node_modules/@evenrealities/even_hub_sdk"
 rm -rf "$dist" && mkdir -p "$dist"
 cp "$root/public/g2/index.html" "$root/public/g2/app.js" "$dist/"
 cp "$sdk/dist/index.js" "$dist/even_hub_sdk.js"
-printf "export const API_BASE = %s;\n" "$(node -p 'JSON.stringify(process.argv[1])' "$url")" > "$dist/config.js"
+printf "export const API_BASE = %s;\n" "$(node -p 'JSON.stringify(process.argv[1])' "$url")" > "$dist/api-base.js"
 
 sdk_ver="$(node -p "require('$sdk/package.json').version")"
 node - "$here/app.template.json" "$here/app.json" "$url" "$sdk_ver" <<'JS'

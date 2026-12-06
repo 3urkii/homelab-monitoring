@@ -48,7 +48,7 @@
     setTimeout(function () {
       if (window.__g2Started) return;
       g2log('app.js did not start; checking its files...');
-      ['./app.js', './config.js', './even_hub_sdk.js'].forEach(function (f) {
+      ['./app.js', './api-base.js', './even_hub_sdk.js'].forEach(function (f) {
         fetch(f, { cache: 'no-store' })
           .then(function (r) { g2log(f + ': HTTP ' + r.status + ' ' + (r.headers.get('content-type') || '')); })
           .catch(function (err) { g2log(f + ': fetch failed: ' + err.message); });
