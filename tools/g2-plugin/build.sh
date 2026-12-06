@@ -4,6 +4,9 @@
 #   tools/g2-plugin/build.sh http://192.168.1.10:3000
 #
 # Writes tools/g2-plugin/dist/ and tools/g2-plugin/homelab-g2.ehpk.
+# Each build gets a new version (Even Hub refuses repeats): the patch number
+# goes up from the last build, recorded in tools/g2-plugin/last-version.
+# VERSION=1.0.0 build.sh ... sets it explicitly; see version.js.
 # The dashboard must allow cross-origin reads of /api/g2/pages:
 # set `g2: { corsOrigin: '*' }` in config.js (see config.example.js).
 set -euo pipefail
@@ -32,15 +35,22 @@ cp "$root/public/g2/widget/layout.json" "$dist/widget/"
 node -e 'const { widgetManifest } = require(process.argv[1]); process.stdout.write(JSON.stringify(widgetManifest(process.argv[2] + "/api/g2/widget"), null, 2) + "\n")' \
   "$root/lib/g2_widget.js" "$url" > "$dist/widget/manifest.json"
 
+last_file="$here/last-version"
+version="$(node "$here/version.js" next "$here/app.template.json" "$last_file")"
+
 sdk_ver="$(node -p "require('$sdk/package.json').version")"
-node - "$here/app.template.json" "$here/app.json" "$url" "$sdk_ver" <<'JS'
+node - "$here/app.template.json" "$here/app.json" "$url" "$sdk_ver" "$version" <<'JS'
 const fs = require('node:fs');
-const [tpl, out, url, sdkVer] = process.argv.slice(2);
+const [tpl, out, url, sdkVer, version] = process.argv.slice(2);
 const app = JSON.parse(fs.readFileSync(tpl, 'utf8'));
+app.version = version;
 app.min_sdk_version = sdkVer;
 app.permissions.find((p) => p.name === 'network').whitelist = [url];
 fs.writeFileSync(out, JSON.stringify(app, null, 2) + '\n');
 JS
 
 npx --yes @evenrealities/evenhub-cli pack "$here/app.json" "$dist" -o "$here/homelab-g2.ehpk" --sdk-ver "$sdk_ver"
-echo "built $here/homelab-g2.ehpk"
+# Record the version only once the package exists, so a failed pack can be
+# re-run without skipping a number.
+node "$here/version.js" save "$last_file" "$version"
+echo "built $here/homelab-g2.ehpk (version $version)"

@@ -10,3 +10,4 @@ graphify-out/
 tools/g2-plugin/dist/
 tools/g2-plugin/app.json
 *.ehpk
+tools/g2-plugin/last-version

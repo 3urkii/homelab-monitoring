@@ -396,12 +396,21 @@ Scan the QR code from the Even app's developer mode. Run `npm install` first so 
 
 **Dashboard widget.** The plugin also provides a widget for the glasses Dashboard (Even app 2.5.0+). The **Card** view shows overall status, the oldest firing alert, and CPU / memory per machine. The **Expanded** view adds disk use and the busiest guest (on TrueNAS: the least healthy or fullest pool). The Even app fetches `/api/g2/widget` itself every 60 s while the widget is on the Dashboard. The widget definition is `public/g2/widget/layout.json`, and `/g2/widget/manifest.json` is generated per request so that it points at this server. If the Even app reaches the dashboard at a different address than its data should come from (e.g. behind a reverse proxy), set `g2.publicUrl`. To preview it, open **Even Hub → profile → Developer hub → Widget preview** and scan the same QR code (`http://<this-host>:3000/g2/`, keep the trailing slash). Check both views, then use **Add to Dashboard**.
 
-**Permanent install (`.ehpk`).** A packaged plugin loads from the Even app rather than from this server, so it needs CORS:
+**Permanent install (`.ehpk`).** Dev mode replaces the glasses' normal functions with the test plugin. For everyday use, install a packaged build:
 
-1. Add `g2: { corsOrigin: "*" }` to `config.js` and restart. This makes `/api/g2/pages` (read-only status) readable by any web page your browsers open, not just the plugin.
-2. Change `package_id` in `tools/g2-plugin/app.template.json` to your own reverse-domain ID.
-3. Run `tools/g2-plugin/build.sh http://<this-host>:3000`. It writes `tools/g2-plugin/homelab-g2.ehpk` with that URL baked in and whitelisted.
-4. Upload it in the Even Hub developer portal, or with `evenhub login` then `evenhub create homelab-g2.ehpk --name Homelab`, and install it from your beta channel.
+1. **HTTPS address.** The packager only accepts an `https://` widget data URL. Your phone makes all requests (nothing comes from Even's servers), so a LAN-only domain with a real certificate, or Tailscale, is enough. The dashboard does not need to be public.
+2. **`config.js`.** Add `g2: { corsOrigin: "*", publicUrl: "https://<your-domain>" }` and restart. The installed plugin is not served from this origin, so it needs CORS. That also makes `/api/g2/pages` (read-only status) readable by any web page your browsers open.
+3. **Package ID.** Set `package_id` in `tools/g2-plugin/app.template.json` to a unique reverse-domain ID. It can't be changed once uploaded.
+4. **Build.** Run `tools/g2-plugin/build.sh https://<your-domain>`. It writes `tools/g2-plugin/homelab-g2.ehpk` with that URL built in and allowed.
+5. **Upload.** In the Even Hub developer portal, upload it under **Builds**. Alternatively, run `evenhub login`, then `evenhub create homelab-g2.ehpk --name Homelab` the first time and `evenhub upload homelab-g2.ehpk -m "..."` after that.
+6. **Glasses menu.** A **Private** build only starts from the phone (**Even Hub → Me → Apps**). For the glasses menu, promote it to **Beta**:
+   - **Testing group** tab: invite your own account, then accept the email, so Status reads *Active*.
+   - **Builds** tab: click the build's grey *Private* tag and choose **Beta**.
+   - On the phone: install it from **Me → Beta tester**.
+
+**Versions.** Every build gets a new version, because Even Hub refuses one it already has. `build.sh` raises the patch number of the last build, which it records in `tools/g2-plugin/last-version` (git-ignored). To jump a major or minor version, edit `version` in the template, e.g. to `0.2.0`; the next build is then `0.2.1`. To set one build's version exactly, run `VERSION=1.0.0 tools/g2-plugin/build.sh ...`.
+
+Changes to what the pages and widget *show* (`lib/g2_pages.js`, `lib/g2_widget.js`) need no new build: the installed app fetches them from this server, so restarting the dashboard is enough.
 
 ## Known limitations
 
