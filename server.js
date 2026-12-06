@@ -398,6 +398,8 @@ function main() {
     res.set('Cache-Control', 'no-store');
     res.json(buildG2Pages(poller.getState(), alertManager ? alertManager.getActive() : []));
   });
+  // The Even app's WebView caches aggressively; always revalidate plugin files.
+  app.use('/g2', (_req, res, next) => { res.set('Cache-Control', 'no-cache'); next(); });
   app.get('/g2/even_hub_sdk.js', (_req, res) => {
     try {
       const cjs = require.resolve('@evenrealities/even_hub_sdk');

@@ -527,6 +527,8 @@ app.get('/api/g2/pages', (_req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
   res.json(buildG2Pages(poller.getState(), mockActiveAlerts));
 });
+// The Even app's WebView caches aggressively; always revalidate plugin files.
+app.use('/g2', (_req, res, next) => { res.set('Cache-Control', 'no-cache'); next(); });
 app.get('/g2/even_hub_sdk.js', (_req, res) => {
   const cjs = require.resolve('@evenrealities/even_hub_sdk');
   res.type('application/javascript').sendFile(path.join(path.dirname(cjs), 'index.js'));

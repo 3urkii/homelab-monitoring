@@ -28,6 +28,33 @@
   </div>
   <p class="help">On the glasses: swipe to change page, tap to refresh, double tap to close.</p>
   <details open><summary class="help">diagnostics</summary><div id="log"></div></details>
+  <script>
+    // Plain (non-module) script: runs even if app.js or the SDK fails to load,
+    // so a broken load shows up here instead of failing silently.
+    window.g2log = function (msg) {
+      var el = document.getElementById('log');
+      var line = document.createElement('div');
+      line.textContent = new Date().toLocaleTimeString() + ' ' + msg;
+      el.insertBefore(line, el.firstChild);
+      while (el.childElementCount > 40) el.removeChild(el.lastChild);
+    };
+    window.addEventListener('error', function (e) {
+      g2log('script error: ' + (e.message || (e.target && (e.target.src || e.target.href)) || 'unknown'));
+    }, true);
+    window.addEventListener('unhandledrejection', function (e) {
+      g2log('unhandled: ' + (e.reason && e.reason.message || e.reason));
+    });
+    g2log('page loaded; Even app bridge ' + (window.flutter_inappwebview ? 'present' : 'NOT present (not inside the Even app?)'));
+    setTimeout(function () {
+      if (window.__g2Started) return;
+      g2log('app.js did not start; checking its files...');
+      ['./app.js', './config.js', './even_hub_sdk.js'].forEach(function (f) {
+        fetch(f, { cache: 'no-store' })
+          .then(function (r) { g2log(f + ': HTTP ' + r.status + ' ' + (r.headers.get('content-type') || '')); })
+          .catch(function (err) { g2log(f + ': fetch failed: ' + err.message); });
+      });
+    }, 4000);
+  </script>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

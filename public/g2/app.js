@@ -20,6 +20,8 @@ import {
 } from './even_hub_sdk.js';
 import { API_BASE } from './config.js';
 
+window.__g2Started = true;
+
 const REFRESH_MS = 15_000;
 const CONTAINER = { containerID: 1, containerName: 'dash' };
 const $ = (id) => document.getElementById(id);
@@ -34,13 +36,7 @@ let pushChain = Promise.resolve();
 let upgradeLogs = 0;
 
 // On-phone diagnostics: the glasses give no feedback when a call is rejected.
-function log(msg) {
-  const el = $('log');
-  const line = document.createElement('div');
-  line.textContent = `${new Date().toLocaleTimeString()} ${msg}`;
-  el.prepend(line);
-  while (el.childElementCount > 40) el.lastChild.remove();
-}
+const log = (msg) => window.g2log(msg);
 
 function ago(iso) {
   if (!iso) return 'never';
@@ -133,7 +129,7 @@ async function main() {
   refresh();
   startTimer();
 
-  log('waiting for Even app bridge...');
+  log('app.js started; waiting for Even app bridge...');
   bridge = await waitForEvenAppBridge();
   log('bridge ready');
   bridge.onEvenHubEvent(onHubEvent);
