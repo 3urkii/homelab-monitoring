@@ -1,8 +1,8 @@
 // Even Realities G2 plugin: shows homelab dashboard pages on the glasses.
 //
 // Runs inside the Even app's WebView on the phone. The phone fetches
-// /api/g2/pages from the dashboard and pushes text to one full-screen text
-// container on the glasses.
+// /api/g2/pages from the dashboard and pushes each page to the glasses as a
+// title, a subtitle and a four-column table (see LAYOUT).
 //
 // Glasses controls (temple touchpad or ring):
 //   swipe forward / back  next / previous page
@@ -23,14 +23,27 @@ import { API_BASE } from './api-base.js';
 window.__g2Started = true;
 
 const REFRESH_MS = 15_000;
-const CONTAINER = { containerID: 1, containerName: 'dash' };
 const $ = (id) => document.getElementById(id);
+
+// Glasses layout on the 576x288 display. Each table column is its own text
+// container, so columns line up whatever the font. textColor is brightness 0-4.
+// The title captures touchpad events (exactly one container may).
+const TABLE_Y = 74;
+const LAYOUT = [
+  { key: 'title', x: 8,   y: 2,       w: 400, h: 34, color: 4, capture: 1 },
+  { key: 'meta',  x: 412, y: 2,       w: 160, h: 34, color: 2 },
+  { key: 'sub',   x: 8,   y: 36,      w: 560, h: 34, color: 2 },
+  { key: 'col0',  x: 8,   y: TABLE_Y, w: 220, h: 288 - TABLE_Y, color: 4 },
+  { key: 'col1',  x: 236, y: TABLE_Y, w: 106, h: 288 - TABLE_Y, color: 4 },
+  { key: 'col2',  x: 350, y: TABLE_Y, w: 106, h: 288 - TABLE_Y, color: 4 },
+  { key: 'col3',  x: 464, y: TABLE_Y, w: 108, h: 288 - TABLE_Y, color: 4 },
+].map((c, i) => ({ ...c, id: i + 1, name: `hl-${c.key}` }));
 
 let bridge = null;
 let data = null;       // last /api/g2/pages response
 let pageIndex = 0;
 let lastError = null;
-let shownText = '';
+let shown = {};        // container key -> text last sent to the glasses
 let timer = null;
 let pushChain = Promise.resolve();
 let upgradeLogs = 0;
@@ -45,27 +58,61 @@ function ago(iso) {
   return `${Math.round(s / 60)}m ago`;
 }
 
+// The current page as { containerKey: text }. Empty text is sent as a space,
+// which is how a text container is cleared.
 function compose() {
-  if (!data) return lastError ? `HOMELAB\n\ncannot reach dashboard\n${lastError}` : 'HOMELAB\n\nloading...';
-  const pages = data.pages;
-  pageIndex = Math.min(pageIndex, pages.length - 1);
-  const page = pages[pageIndex];
-  const footer = `${pageIndex + 1}/${pages.length}  ${lastError ? 'STALE ' : ''}${ago(data.lastPoll)}`;
-  return [page.title, ...page.lines, footer].join('\n');
+  const out = { title: 'Homelab', meta: '', sub: '', col0: '', col1: '', col2: '', col3: '' };
+  if (!data) {
+    out.sub = lastError ? `cannot reach dashboard: ${lastError}` : 'loading...';
+  } else {
+    pageIndex = Math.min(pageIndex, data.pages.length - 1);
+    const page = data.pages[pageIndex];
+    out.title = page.title;
+    out.meta = `${pageIndex + 1}/${data.pages.length}  ${lastError ? 'STALE' : ago(data.lastPoll)}`;
+    out.sub = page.subtitle ?? '';
+    page.columns.forEach((header, i) => {
+      out[`col${i}`] = [header, ...page.rows.map((r) => r[i] ?? '')].join('\n');
+    });
+  }
+  for (const k of Object.keys(out)) out[k] = out[k] || ' ';
+  return out;
+}
+
+// Phone-side preview: the same boxes, scaled to the mirror's width.
+function renderMirror(content) {
+  const el = $('mirror');
+  if (!el.childElementCount) {
+    for (const c of LAYOUT) {
+      const box = document.createElement('div');
+      box.className = 'box';
+      box.dataset.key = c.key;
+      Object.assign(box.style, {
+        left: `${(c.x / 576) * 100}%`, top: `${(c.y / 288) * 100}%`,
+        width: `${(c.w / 576) * 100}%`, height: `${(c.h / 288) * 100}%`,
+        opacity: String(0.35 + 0.65 * (c.color / 4)),
+      });
+      el.appendChild(box);
+    }
+  }
+  for (const box of el.children) box.textContent = content[box.dataset.key];
 }
 
 function render() {
-  const text = compose();
-  $('mirror').textContent = text;
-  if (!bridge || text === shownText) return;
-  shownText = text;
-  // Serialize bridge calls so a fast swipe can't reorder updates.
-  pushChain = pushChain
-    .then(() => bridge.textContainerUpgrade(new TextContainerUpgrade({ ...CONTAINER, content: text })))
-    .then((ok) => {
-      if (!ok || upgradeLogs < 3) { upgradeLogs++; log(`text update: ${ok ? 'ok' : 'REJECTED'}`); }
-    })
-    .catch((err) => log(`text update error: ${err.message}`));
+  const content = compose();
+  renderMirror(content);
+  if (!bridge) return;
+  for (const c of LAYOUT) {
+    const text = content[c.key];
+    if (shown[c.key] === text) continue;
+    shown[c.key] = text;
+    // Serialize bridge calls so a fast swipe can't reorder updates.
+    pushChain = pushChain
+      .then(() => bridge.textContainerUpgrade(new TextContainerUpgrade({ containerID: c.id, containerName: c.name, content: text })))
+      .then((ok) => {
+        if (!ok || upgradeLogs < 3) { upgradeLogs++; log(`text update ${c.key}: ${ok ? 'ok' : 'REJECTED'}`); }
+      })
+      .catch((err) => log(`text update error: ${err.message}`));
+  }
 }
 
 async function refresh() {
@@ -143,30 +190,31 @@ async function main() {
   }
 
   const content = compose();
-  const textObject = [new TextContainerProperty({
-    ...CONTAINER,
-    xPosition: 0,
-    yPosition: 0,
-    width: 576,
-    height: 288,
+  const textObject = LAYOUT.map((c) => new TextContainerProperty({
+    containerID: c.id,
+    containerName: c.name,
+    xPosition: c.x,
+    yPosition: c.y,
+    width: c.w,
+    height: c.h,
     borderWidth: 0,
-    borderColor: 2,
-    paddingLength: 4,
-    isEventCapture: 1,
-    content,
-  })];
-  const result = await bridge.createStartUpPageContainer(
-    new CreateStartUpPageContainer({ containerTotalNum: 1, textObject }));
+    paddingLength: 0,
+    textColor: c.color,
+    isEventCapture: c.capture ?? 0,
+    content: content[c.key],
+  }));
+  const page = { containerTotalNum: textObject.length, textObject };
+  const result = await bridge.createStartUpPageContainer(new CreateStartUpPageContainer(page));
   const names = ['success', 'invalid', 'oversize', 'outOfMemory'];
   log(`create page: ${names[result] ?? result}`);
-  let shown = result === StartUpPageCreateResult.success;
-  if (!shown) {
+  let ok = result === StartUpPageCreateResult.success;
+  if (!ok) {
     // Already created (e.g. the WebView reloaded): rebuild instead.
-    shown = await bridge.rebuildPageContainer(new RebuildPageContainer({ containerTotalNum: 1, textObject }));
-    log(`rebuild page: ${shown ? 'ok' : 'FAILED'}`);
+    ok = await bridge.rebuildPageContainer(new RebuildPageContainer(page));
+    log(`rebuild page: ${ok ? 'ok' : 'FAILED'}`);
   }
-  shownText = content;
-  $('bridge').textContent = shown ? 'glasses page created' : 'glasses page FAILED (see log)';
+  shown = { ...content };
+  $('bridge').textContent = ok ? 'glasses page created' : 'glasses page FAILED (see log)';
   render();
 }
 
