@@ -394,6 +394,8 @@ npx @evenrealities/evenhub-cli qr --url http://<this-host>:3000/g2/
 
 Scan the QR code from the Even app's developer mode. Run `npm install` first so the server can serve the SDK at `/g2/even_hub_sdk.js`. With `npm run dev` the plugin shows mock data.
 
+**Dashboard widget.** The plugin also provides a widget for the glasses Dashboard (Even app 2.5.0+). The **Card** view shows overall status, the oldest firing alert, and CPU / memory per machine. The **Expanded** view adds disk use and the busiest guest (on TrueNAS: the least healthy or fullest pool). The Even app fetches `/api/g2/widget` itself every 60 s while the widget is on the Dashboard. The widget definition is `public/g2/widget/layout.json`, and `/g2/widget/manifest.json` is generated per request so that it points at this server. If the Even app reaches the dashboard at a different address than its data should come from (e.g. behind a reverse proxy), set `g2.publicUrl`. To preview it, open **Even Hub → profile → Developer hub → Widget preview** and scan the same QR code (`http://<this-host>:3000/g2/`, keep the trailing slash). Check both views, then use **Add to Dashboard**.
+
 **Permanent install (`.ehpk`).** A packaged plugin loads from the Even app rather than from this server, so it needs CORS:
 
 1. Add `g2: { corsOrigin: "*" }` to `config.js` and restart. This makes `/api/g2/pages` (read-only status) readable by any web page your browsers open, not just the plugin.

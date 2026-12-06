@@ -26,6 +26,12 @@ cp "$root/public/g2/index.html" "$root/public/g2/app.js" "$dist/"
 cp "$sdk/dist/index.js" "$dist/even_hub_sdk.js"
 printf "export const API_BASE = %s;\n" "$(node -p 'JSON.stringify(process.argv[1])' "$url")" > "$dist/api-base.js"
 
+# Dashboard widget: static layout plus a manifest pointing at this dashboard.
+mkdir -p "$dist/widget"
+cp "$root/public/g2/widget/layout.json" "$dist/widget/"
+node -e 'const { widgetManifest } = require(process.argv[1]); process.stdout.write(JSON.stringify(widgetManifest(process.argv[2] + "/api/g2/widget"), null, 2) + "\n")' \
+  "$root/lib/g2_widget.js" "$url" > "$dist/widget/manifest.json"
+
 sdk_ver="$(node -p "require('$sdk/package.json').version")"
 node - "$here/app.template.json" "$here/app.json" "$url" "$sdk_ver" <<'JS'
 const fs = require('node:fs');

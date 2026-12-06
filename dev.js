@@ -7,6 +7,7 @@ const { SseBroker } = require('./lib/sse_broker.js');
 const { checkCommand, isValidUsername, DEFAULT_COMMAND_ALLOWLIST } = require('./lib/minecraft.js');
 const { CameraStream } = require('./lib/camera.js');
 const { buildG2Pages } = require('./lib/g2_pages.js');
+const { buildG2Widget, widgetManifest } = require('./lib/g2_widget.js');
 const { spawn } = require('node:child_process');
 
 const RANGE_PRESETS = {
@@ -526,6 +527,18 @@ app.get('/api/alerts/active', (_req, res) => res.json({ active: mockActiveAlerts
 app.get('/api/g2/pages', (_req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
   res.json(buildG2Pages(poller.getState(), mockActiveAlerts));
+});
+// Dashboard widget. The Even app fetches both itself (not from the WebView),
+// so no CORS. The manifest points at this server as the app reached it,
+// unless g2.publicUrl overrides that (e.g. behind a reverse proxy).
+app.get('/api/g2/widget', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(buildG2Widget(poller.getState(), mockActiveAlerts));
+});
+app.get('/g2/widget/manifest.json', (req, res) => {
+  const base = (null || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+  res.set('Cache-Control', 'no-cache');
+  res.json(widgetManifest(`${base}/api/g2/widget`));
 });
 // The Even app's WebView caches aggressively; always revalidate plugin files.
 app.use('/g2', (_req, res, next) => { res.set('Cache-Control', 'no-cache'); next(); });

@@ -232,6 +232,9 @@ module.exports = {
   // status). '*' also lets any web page your browser opens read that status.
   // g2: {
   //   corsOrigin: "*",
+  //   // The dashboard widget's data URL is normally this server as the Even app
+  //   // reached it. Set this if that address differs (e.g. a reverse proxy):
+  //   publicUrl: "https://dashboard.example.lan",
   // },
 
   // Alerting via ntfy. Remove this block (or leave it out) to disable alerts.
