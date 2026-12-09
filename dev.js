@@ -9,6 +9,7 @@ const { CameraStream } = require('./lib/camera.js');
 const { buildG2Pages } = require('./lib/g2_pages.js');
 const { buildG2Widget, widgetManifest } = require('./lib/g2_widget.js');
 const { spawn } = require('node:child_process');
+const { OuraStore, registerOuraRoutes } = require('./lib/oura.js');
 
 const RANGE_PRESETS = {
   '1h':  60 * 60 * 1000,
@@ -718,6 +719,13 @@ app.get('/api/landing-config', (_req, res) => res.json({
 }));
 app.get('/api/camera/stream', (_req, res) => devCamera.addClient(res));
 app.get('/api/camera/status', (_req, res) => res.json(devCamera.status()));
+// Oura: real files, no mocks (health data is never committed as a fixture). Defaults to the
+// Mac's push work dir; override with OURA_DIR. /api/oura/* returns 503 when absent.
+const ouraDir = process.env.OURA_DIR || path.join(require('node:os').homedir(), '.oura', 'push');
+registerOuraRoutes(app, new OuraStore({
+  dbPath: path.join(ouraDir, 'oura.db'),
+  summaryPath: path.join(ouraDir, 'summary.json'),
+}), { pagePath: path.join(__dirname, 'private', 'oura.html') });
 
 app.use(express.static(path.join(__dirname, 'public')));
 

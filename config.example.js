@@ -138,6 +138,16 @@ module.exports = {
   //   // temperature: 0.7,
   // },
 
+  // Oura ring page at /oura (no landing tile; bookmark it). Reads the files the Mac pushes
+  // (see mac/README.md), opened read-only and reopened when replaced.
+  // - cfAccessEmails: optional. Requests arriving through Cloudflare Access are allowed only
+  //   for these emails; LAN/Tailscale requests (no Access header) are unaffected.
+  // oura: {
+  //   dbPath: "/srv/oura/oura.db",
+  //   summaryPath: "/srv/oura/summary.json",
+  //   // cfAccessEmails: ["you@example.com"],
+  // },
+
   // Weather widget on the landing page. Powered by Open-Meteo (no API key).
   // Omit this block to hide the weather chip entirely. Coords don't need to be
   // exact — the nearest grid cell is used. unit defaults to "celsius".

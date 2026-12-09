@@ -1,0 +1,25 @@
+#!/bin/sh
+# Forced command for the oura-push SSH key: upload into .incoming, or commit.
+# Install: /usr/local/bin/oura-push-receive (755); see mac/README.md.
+set -eu
+SRV=/srv/oura
+IN=$SRV/.incoming
+case "${SSH_ORIGINAL_COMMAND:-}" in
+  "rsync --server"*)
+    exec rrsync -wo "$IN"
+    ;;
+  commit)
+    for f in oura.db summary.json; do
+      [ -s "$IN/$f" ] || { echo "missing $f" >&2; exit 1; }
+    done
+    for f in oura.db summary.json; do
+      chmod 640 "$IN/$f"
+      mv -f "$IN/$f" "$SRV/$f"
+    done
+    echo ok
+    ;;
+  *)
+    echo "denied" >&2
+    exit 1
+    ;;
+esac

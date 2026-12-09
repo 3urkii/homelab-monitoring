@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>wtf.burkii.oura-sync</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/burkii/src/open_oura/target/release/oura</string>
+        <string>--name</string>
+        <string></string>
+        <string>--key-file</string>
+        <string>/Users/burkii/.oura/oura.key</string>
+        <string>--db</string>
+        <string>/Users/burkii/.oura/oura.db</string>
+        <string>sync</string>
+    </array>
+    <key>StartInterval</key>
+    <integer>3600</integer>
+    <key>RunAtLoad</key>
+    <false/>
+    <key>ProcessType</key>
+    <string>Background</string>
+    <key>StandardOutPath</key>
+    <string>/Users/burkii/.oura/sync.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/burkii/.oura/sync.log</string>
+</dict>
+</plist>
