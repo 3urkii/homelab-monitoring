@@ -1,0 +1,15 @@
+[package]
+name = "oura-stager"
+version = "0.1.0"
+edition = "2021"
+description = "Stage each ring bedtime in an open_oura DB snapshot with open_oura's bundled sleep stager"
+publish = false
+
+[dependencies]
+# Same open_oura rev open_health's oura-summary pins, so clock/decoder behaviour matches.
+oura-analysis = { git = "https://github.com/Th0rgal/open_oura", rev = "ef5d6c3ac1b22e320a096dcfe4480fc10907ef6f" }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3

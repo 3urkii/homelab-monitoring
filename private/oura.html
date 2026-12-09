@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>oura — burkii.home</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="burkii.home">
+<meta name="theme-color" content="#282a36">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uplot@1.6.31/dist/uPlot.min.css">
+<script>(function(){try{var t=localStorage.getItem('homelab.theme');if(!t||t==='auto'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dracula':'catppuccin-latte';}if(t&&t!=='dracula')document.documentElement.setAttribute('data-theme',t);}catch(e){}}());</script>
+<link rel="stylesheet" href="/theme.css">
+<style>
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: Rajdhani, "JetBrains Mono", monospace;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+main {
+  max-width: 1200px; margin: 0 auto;
+  padding: 1.25rem 1.5rem; display: flex; flex-direction: column; gap: 1.5rem;
+}
+.mono { font-family: "JetBrains Mono", monospace; }
+.section-title {
+  font-size: 0.85rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.15em; color: var(--comment);
+  display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
+}
+.section-title .accent { color: var(--pink); margin-right: 0.5ch; }
+.section-title .hint { font-family: "JetBrains Mono", monospace; font-size: 0.68rem; letter-spacing: 0; text-transform: none; font-weight: 400; }
+
+.sync-chip {
+  font-family: "JetBrains Mono", monospace; font-size: 0.72rem; color: var(--comment);
+  border: 1px solid var(--current-line); border-radius: 999px; padding: 0.2rem 0.7rem;
+  display: inline-flex; align-items: center; gap: 0.5ch; white-space: nowrap;
+}
+.sync-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--comment); }
+.sync-chip[data-state="fresh"] .dot { background: var(--green); }
+.sync-chip[data-state="stale"] .dot { background: var(--yellow); }
+.sync-chip[data-state="old"] .dot { background: var(--red); }
+
+.night-nav { display: flex; align-items: center; gap: 0.6rem; }
+.night-nav button {
+  background: var(--surface); color: var(--fg); border: 1px solid var(--current-line);
+  border-radius: 6px; width: 2rem; height: 2rem; font: inherit; font-size: 1rem; cursor: pointer;
+}
+.night-nav button:disabled { opacity: 0.35; cursor: default; }
+.night-nav .night-label { font-family: "JetBrains Mono", monospace; font-size: 0.9rem; color: var(--fg); min-width: 14ch; text-align: center; }
+
+.cards { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.card {
+  background: var(--surface); border: 1px solid var(--current-line); border-radius: 8px;
+  padding: 0.8rem 0.95rem; display: flex; flex-direction: column; gap: 0.2rem;
+}
+.card .label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--comment); font-weight: 700; }
+.card .value { font-family: "JetBrains Mono", monospace; font-size: 1.35rem; color: var(--fg); }
+.card .value small { font-size: 0.75rem; color: var(--comment); margin-left: 0.3ch; }
+.card .sub { font-family: "JetBrains Mono", monospace; font-size: 0.7rem; color: var(--comment); }
+
+.panel {
+  background: var(--surface); border: 1px solid var(--current-line); border-radius: 8px;
+  padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; min-width: 0;
+}
+.grid-2 { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+
+.hypno { position: relative; width: 100%; height: 150px; }
+.hypno canvas { width: 100%; height: 100%; display: block; }
+.hypno-axis { display: flex; justify-content: space-between; padding-left: 44px; font-family: "JetBrains Mono", monospace; font-size: 0.68rem; color: var(--comment); }
+.stage-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--current-line); }
+.stage-bar span { display: block; height: 100%; }
+.stage-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.4rem 1rem; font-family: "JetBrains Mono", monospace; font-size: 0.75rem; }
+.stage-legend .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 0.6ch; vertical-align: middle; }
+.stage-legend .k { color: var(--comment); }
+
+table.auto { width: 100%; border-collapse: collapse; font-family: "JetBrains Mono", monospace; font-size: 0.75rem; }
+table.auto th, table.auto td { padding: 0.35rem 0.5rem; text-align: right; border-bottom: 1px solid var(--current-line); }
+table.auto th:first-child, table.auto td:first-child { text-align: left; }
+table.auto th { color: var(--comment); font-weight: 400; }
+
+.chart { width: 100%; min-height: 200px; }
+.chart-empty { font-family: "JetBrains Mono", monospace; font-size: 0.75rem; color: var(--comment); padding: 2rem 0; text-align: center; }
+.range-tabs { display: inline-flex; gap: 0.3rem; }
+.range-tabs button {
+  background: transparent; color: var(--comment); border: 1px solid var(--current-line); border-radius: 5px;
+  font-family: "JetBrains Mono", monospace; font-size: 0.7rem; padding: 0.15rem 0.55rem; cursor: pointer;
+}
+.range-tabs button[aria-pressed="true"] { color: var(--fg); border-color: var(--purple); background: var(--bg-alt); }
+
+.notice {
+  font-family: "JetBrains Mono", monospace; font-size: 0.78rem; color: var(--comment);
+  border: 1px dashed var(--current-line); border-radius: 8px; padding: 1rem; text-align: center;
+}
+.notes { font-family: "JetBrains Mono", monospace; font-size: 0.7rem; color: var(--comment); line-height: 1.6; }
+
+/* uPlot Dracula */
+.u-wrap { background: transparent !important; }
+.u-axis { color: var(--comment) !important; }
+.u-legend { color: var(--comment) !important; font-family: "JetBrains Mono", monospace !important; font-size: 0.72rem !important; }
+.u-legend .u-value { color: var(--fg) !important; }
+.u-legend .u-marker { width: 10px !important; height: 10px !important; }
+.u-select { background: rgba(var(--purple-rgb), 0.18) !important; box-shadow: inset 0 0 0 1px var(--purple); } /* a border would show the empty 0x0 box as a dot */
+.u-cursor-x, .u-cursor-y { background: var(--purple) !important; }
+
+footer {
+  margin-top: 2rem; padding: 1.2rem 2rem; border-top: 1px solid var(--current-line); background: var(--bg-alt);
+  text-align: center; font-family: "JetBrains Mono", monospace; font-size: 0.72rem; color: var(--comment);
+}
+footer .prompt { color: var(--green); margin-right: 0.5ch; }
+
+@media (max-width: 520px) {
+  main { padding: 1rem; gap: 1.25rem; }
+  .grid-2 { grid-template-columns: 1fr; }
+  .card .value { font-size: 1.15rem; }
+}
+</style>
+<script src="/theme.js" defer></script>
+</head>
+<body>
+<header class="page-header page-header--sub">
+  <a class="back-btn" href="/" aria-label="back to dashboard">&larr;</a>
+  <span class="brand brand--compact">
+    <span class="brand-mark">burkii</span><span class="brand-sub">/oura</span>
+  </span>
+  <div class="header-tools">
+    <span class="sync-chip" id="syncChip" data-state="unknown" title=""><span class="dot"></span><span id="syncText">loading…</span></span>
+  </div>
+  <div class="header-chrome">
+    <div class="clock"><span class="prompt">$</span><span data-clock-h>--</span><span class="colon">:</span><span data-clock-m>--</span></div>
+    <div data-theme-mount></div>
+  </div>
+</header>
+
+<main>
+  <div class="notice" id="noData" hidden>No Oura data on this host yet. The Mac pushes oura.db and summary.json after each sync.</div>
+
+  <section id="nightSection" hidden>
+    <div class="section-title">
+      <span><span class="accent">&gt;</span>night</span>
+      <div class="night-nav">
+        <button type="button" id="prevNight" aria-label="previous night">&lsaquo;</button>
+        <span class="night-label" id="nightLabel">--</span>
+        <button type="button" id="nextNight" aria-label="next night">&rsaquo;</button>
+      </div>
+      <span class="hint" id="nightWindow"></span>
+    </div>
+  </section>
+
+  <div class="cards" id="nightCards" hidden></div>
+
+  <section class="panel" id="hypnoPanel" hidden>
+    <div class="section-title"><span><span class="accent">&gt;</span>sleep stages</span><span class="hint" id="stageSource"></span></div>
+    <div class="hypno"><canvas id="hypnoCanvas"></canvas></div>
+    <div class="hypno-axis" id="hypnoAxis"></div>
+    <div class="stage-bar" id="stageBar"></div>
+    <div class="stage-legend" id="stageLegend"></div>
+    <table class="auto" id="autonomicTable" hidden>
+      <thead><tr><th>by stage</th><th>deep</th><th>light</th><th>rem</th><th>wake</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <div class="grid-2" id="overnightGrid" hidden>
+    <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>heart rate · hrv</span></div><div class="chart" id="chartHr"></div></section>
+    <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>spo2</span></div><div class="chart" id="chartSpo2"></div></section>
+    <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>skin temperature</span></div><div class="chart" id="chartTemp"></div></section>
+    <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>movement</span></div><div class="chart" id="chartMotion"></div></section>
+  </div>
+
+  <section id="trendSection" hidden>
+    <div class="section-title">
+      <span><span class="accent">&gt;</span>trends</span>
+      <span class="range-tabs" id="rangeTabs">
+        <button type="button" data-days="14" aria-pressed="false">14d</button>
+        <button type="button" data-days="30" aria-pressed="true">30d</button>
+        <button type="button" data-days="90" aria-pressed="false">90d</button>
+        <button type="button" data-days="0" aria-pressed="false">all</button>
+      </span>
+    </div>
+  </section>
+  <div class="grid-2" id="trendGrid" hidden>
+    <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>sleep (h)</span></div><div class="chart" id="trendSleep"></div></section>
+    <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>hrv · resting hr</span></div><div class="chart" id="trendHeart"></div></section>
+    <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>spo2 · skin temp</span></div><div class="chart" id="trendVitals"></div></section>
+    <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>steps</span></div><div class="chart" id="trendSteps"></div></section>
+  </div>
+
+  <section class="notes" id="notes" hidden></section>
+</main>
+
+<footer><span class="prompt">$</span>oura ring · open_oura → mac → /srv/oura · read-only</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/uplot@1.6.31/dist/uPlot.iife.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const STAGES = [
+    { code: 4, key: 'wake',  label: 'awake', color: '--orange' },
+    { code: 3, key: 'rem',   label: 'rem',   color: '--cyan' },
+    { code: 2, key: 'light', label: 'light', color: '--purple' },
+    { code: 1, key: 'deep',  label: 'deep',  color: '--pink' },
+  ];
+  const SOURCE_LABEL = {
+    ring: 'staging: ring firmware (Oura)',
+    nssa: 'staging: Oura NSSA model',
+    stager: 'staging: open_oura classifier (approximates Oura)',
+    signals: 'staging: open_health signal estimate (rough)',
+  };
+
+  const state = { nights: [], activity: [], idx: -1, days: 30, generatedAt: null, charts: {} };
+
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888';
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function fmt(v, dp = 0, unit = '') {
+    if (v === null || v === undefined || !Number.isFinite(v)) return '--';
+    return v.toFixed(dp) + unit;
+  }
+  function fmtH(min) {
+    if (!Number.isFinite(min)) return '--';
+    const h = Math.floor(min / 60), m = Math.round(min % 60);
+    return h + 'h ' + String(m).padStart(2, '0') + 'm';
+  }
+  function hm(unix) {
+    if (!Number.isFinite(unix)) return '--';
+    return new Date(unix * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  }
+  function dayLabel(ymd) {
+    const d = new Date(ymd + 'T12:00:00');
+    return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+  function ago(unix) {
+    if (!Number.isFinite(unix)) return 'never';
+    const s = Math.max(0, Date.now() / 1000 - unix);
+    if (s < 90) return 'just now';
+    if (s < 5400) return Math.round(s / 60) + 'm ago';
+    if (s < 172800) return Math.round(s / 3600) + 'h ago';
+    return Math.round(s / 86400) + 'd ago';
+  }
+  async function getJson(url) {
+    const r = await fetch(url, { cache: 'no-store' });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(body.error || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+    return body;
+  }
+
+  // ---------- status ----------
+  function renderStatus(st) {
+    const chip = $('syncChip');
+    const age = Date.now() / 1000 - st.newestEventUnix;
+    chip.dataset.state = !Number.isFinite(age) ? 'unknown' : age < 3 * 3600 ? 'fresh' : age < 24 * 3600 ? 'stale' : 'old';
+    $('syncText').textContent = 'synced ' + ago(st.newestEventUnix) + (st.battery != null ? ' · ' + st.battery + '%' : '');
+    chip.title = 'newest event ' + new Date(st.newestEventUnix * 1000).toLocaleString() +
+      '\npushed ' + new Date(st.pushedAtUnix * 1000).toLocaleString() +
+      '\n' + st.eventCount + ' events · fw ' + (st.firmware || '?');
+  }
+
+  // ---------- night ----------
+  function card(label, value, sub) {
+    return '<div class="card"><span class="label">' + esc(label) + '</span><span class="value">' + value + '</span>' +
+      (sub ? '<span class="sub">' + esc(sub) + '</span>' : '') + '</div>';
+  }
+
+  function renderNightCards(n) {
+    $('nightCards').innerHTML = [
+      card('asleep', fmtH(n.asleepMin), 'in bed ' + fmt(n.inBedH, 1, 'h')),
+      card('efficiency', fmt(n.efficiency, 0) + '<small>%</small>', 'latency ' + fmt(n.latencyMin, 0, ' min')),
+      card('hrv', fmt(n.hrv, 0) + '<small>ms</small>', 'rmssd, overnight'),
+      card('resting hr', fmt(n.rhr, 0) + '<small>bpm</small>', 'lowest overnight'),
+      card('spo2', fmt(n.spo2, 0) + '<small>%</small>', 'average'),
+      card('skin temp', fmt(n.skinTemp, 1) + '<small>°C</small>', 'nightly'),
+      card('deep · rem', fmtH(n.deepMin) + '', 'rem ' + fmtH(n.remMin)),
+      card('norms score', fmt(n.normsScore, 0), 'published norms, not Oura'),
+    ].join('');
+  }
+
+  function drawHypnogram(h) {
+    const canvas = $('hypnoCanvas');
+    const box = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.max(1, Math.round(box.width * dpr));
+    canvas.height = Math.max(1, Math.round(box.height * dpr));
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, box.width, box.height);
+    const stages = h.stages || [];
+    if (!stages.length) return;
+    const gutter = 44, plotW = box.width - gutter;
+    const lanes = STAGES.length, laneH = box.height / lanes, w = plotW / stages.length;
+    ctx.font = '10px "JetBrains Mono", monospace';
+    ctx.textBaseline = 'middle';
+    STAGES.forEach((s, i) => {
+      ctx.fillStyle = cssVar('--current-line');
+      ctx.fillRect(gutter, i * laneH + laneH - 1, plotW, 1);
+      ctx.fillStyle = cssVar('--comment');
+      ctx.fillText(s.label, 0, i * laneH + laneH / 2);
+    });
+    // Merge consecutive epochs into runs so the chart draws whole blocks, not 30 s slivers.
+    const runs = [];
+    stages.forEach((code, i) => {
+      const lane = STAGES.findIndex((s) => s.code === code);
+      const last = runs[runs.length - 1];
+      if (last && last.lane === lane) last.end = i + 1;
+      else runs.push({ lane, start: i, end: i + 1 });
+    });
+    runs.forEach((r, k) => {
+      if (r.lane < 0) return;
+      const x = gutter + r.start * w, width = Math.max((r.end - r.start) * w, 1);
+      ctx.fillStyle = cssVar(STAGES[r.lane].color);
+      ctx.fillRect(x, r.lane * laneH + laneH * 0.2, width, laneH * 0.6);
+      const prev = runs[k - 1];
+      if (prev && prev.lane >= 0) {
+        const y0 = Math.min(prev.lane, r.lane) * laneH + laneH * 0.5;
+        const y1 = Math.max(prev.lane, r.lane) * laneH + laneH * 0.5;
+        ctx.fillStyle = cssVar('--comment');
+        ctx.fillRect(Math.round(x), y0, 1, y1 - y0);
+      }
+    });
+  }
+
+  function renderHypno(d) {
+    const h = d.hypnogram;
+    $('stageSource').textContent = SOURCE_LABEL[h.source] || 'staging: unavailable';
+    const end = h.t0Unix + (h.stages.length * h.epochS);
+    const ticks = 5, labels = [];
+    for (let i = 0; i <= ticks; i++) labels.push('<span>' + hm(h.t0Unix + ((end - h.t0Unix) * i) / ticks) + '</span>');
+    $('hypnoAxis').innerHTML = labels.join('');
+    $('stageBar').innerHTML = STAGES.slice().reverse().map((s) =>
+      '<span style="width:' + (d[s.key + 'Pct'] || 0) + '%;background:var(' + s.color + ')" title="' + s.label + '"></span>').join('');
+    $('stageLegend').innerHTML = STAGES.slice().reverse().map((s) =>
+      '<span><span class="sw" style="background:var(' + s.color + ')"></span><span class="k">' + s.label + '</span> ' +
+      fmtH(d[s.key + 'Min']) + ' · ' + fmt(d[s.key + 'Pct'], 0, '%') + '</span>').join('');
+    const a = d.autonomic, tbl = $('autonomicTable');
+    if (a) {
+      const row = (label, k, unit) => '<tr><td>' + label + '</td>' + ['deep', 'light', 'rem', 'wake']
+        .map((s) => '<td>' + fmt(a[k + '_' + s], 0, unit) + '</td>').join('') + '</tr>';
+      tbl.querySelector('tbody').innerHTML = row('heart rate', 'hr', ' bpm') + row('hrv (rmssd)', 'hrv', ' ms');
+      tbl.hidden = false;
+    } else {
+      tbl.hidden = true;
+    }
+    drawHypnogram(h);
+    state.lastHypno = h;
+  }
+
+  // ---------- charts ----------
+  function destroyChart(id) {
+    if (state.charts[id]) { state.charts[id].destroy(); delete state.charts[id]; }
+  }
+  function axisOpts(extra) {
+    return Object.assign({
+      stroke: cssVar('--comment'),
+      grid: { stroke: cssVar('--current-line'), width: 1 },
+      ticks: { stroke: cssVar('--current-line'), width: 1 },
+      font: '11px "JetBrains Mono", monospace',
+    }, extra || {});
+  }
+  // series: [{label, data: [[t,v],...], color, scale, width, points, dash}]
+  function lineChart(id, series, opts) {
+    destroyChart(id);
+    const el = $(id);
+    el.innerHTML = '';
+    const has = series.some((s) => s.data.length);
+    if (!has || typeof uPlot === 'undefined') {
+      el.innerHTML = '<div class="chart-empty">' + (typeof uPlot === 'undefined' ? 'chart library unavailable' : 'no data') + '</div>';
+      return;
+    }
+    const xs = Array.from(new Set(series.flatMap((s) => s.data.map((p) => p[0])))).sort((a, b) => a - b);
+    const cols = series.map((s) => {
+      const m = new Map(s.data);
+      return xs.map((x) => (m.has(x) ? m.get(x) : null));
+    });
+    const scales = { x: { time: true } };
+    if (opts.xRange) scales.x.range = () => opts.xRange;
+    const axes = [axisOpts(Object.assign({ values: opts.xValues }, opts.xIncrs ? { incrs: opts.xIncrs, space: 60 } : {}))];
+    const seen = [];
+    // A flat or single-point series would otherwise collapse the scale.
+    const yRange = (_u, min, max) => {
+      if (min == null || max == null) return [0, 1];
+      if (min === max) { const pad = Math.max(Math.abs(min) * 0.1, 1); return [min - pad, max + pad]; }
+      return uPlot.rangeNum(min, max, 0.1, true);
+    };
+    series.forEach((s) => {
+      const sc = s.scale || 'y';
+      if (seen.includes(sc)) return;
+      seen.push(sc);
+      scales[sc] = s.bars ? { range: (_u, _min, max) => [0, max > 0 ? max * 1.1 : 1] } : { range: yRange };
+      axes.push(axisOpts({ scale: sc, side: seen.length === 1 ? 3 : 1, grid: { show: seen.length === 1, stroke: cssVar('--current-line'), width: 1 }, size: 46 }));
+    });
+    const u = new uPlot({
+      width: el.clientWidth || 400,
+      height: opts.height || 200,
+      scales, axes,
+      legend: { live: true },
+      series: [{}].concat(series.map((s) => ({
+        label: s.label,
+        scale: s.scale || 'y',
+        stroke: cssVar(s.color),
+        width: s.width || 1.5,
+        spanGaps: s.spanGaps !== false,
+        points: { show: !!s.points, size: 5, fill: cssVar(s.color) },
+        dash: s.dash,
+        paths: s.bars ? uPlot.paths.bars({ size: [0.6, 40] }) : undefined,
+        fill: s.bars ? cssVar(s.color) : undefined,
+        value: (_u, v) => (v == null ? '--' : (s.dp != null ? v.toFixed(s.dp) : v) + (s.unit || '')),
+      }))),
+    }, [xs].concat(cols), el);
+    state.charts[id] = u;
+  }
+  const hmValues = (_u, ticks) => ticks.map((t) => hm(t));
+  const dayValues = (_u, ticks) => ticks.map((t) => new Date(t * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' }));
+
+  function renderOvernight(d) {
+    const s = d.series;
+    lineChart('chartHr', [
+      { label: 'hr', data: s.hr, color: '--red', scale: 'bpm', unit: ' bpm', dp: 0 },
+      { label: 'hrv', data: s.hrv, color: '--green', scale: 'ms', unit: ' ms', dp: 0 },
+    ], { xValues: hmValues });
+    lineChart('chartSpo2', [{ label: 'spo2', data: s.spo2, color: '--cyan', unit: '%', dp: 0 }], { xValues: hmValues });
+    lineChart('chartTemp', [{ label: 'skin', data: s.temp, color: '--orange', unit: ' °C', dp: 2 }], { xValues: hmValues });
+    lineChart('chartMotion', [{ label: 'motion', data: s.motion, color: '--purple', dp: 0, bars: true }], { xValues: hmValues });
+  }
+
+  function ymdUnix(ymd) { return Math.floor(new Date(ymd + 'T07:00:00').getTime() / 1000); }
+
+  function renderTrends() {
+    const now = Date.now() / 1000;
+    const cutoff = state.days ? now - state.days * 86400 : -Infinity;
+    const ns = state.nights.filter((n) => ymdUnix(n.ymd) >= cutoff);
+    const p = (key, scale = 1) => ns.filter((n) => Number.isFinite(n[key])).map((n) => [ymdUnix(n.ymd), n[key] * scale]);
+    const pts = ns.length < 15;
+    const allX = state.nights.map((n) => ymdUnix(n.ymd)).concat(state.activity.map((a) => ymdUnix(a.ymd)));
+    const xMin = state.days ? cutoff : Math.min(...allX) - 86400;
+    const dayOpts = { xValues: dayValues, xRange: [xMin, now + 43200], xIncrs: [86400, 2 * 86400, 7 * 86400, 14 * 86400, 30 * 86400] };
+    lineChart('trendSleep', [
+      { label: 'asleep', data: p('asleepMin', 1 / 60), color: '--fg', unit: 'h', dp: 1, points: pts },
+      { label: 'deep', data: p('deepMin', 1 / 60), color: '--pink', unit: 'h', dp: 1, points: pts },
+      { label: 'rem', data: p('remMin', 1 / 60), color: '--cyan', unit: 'h', dp: 1, points: pts },
+    ], dayOpts);
+    lineChart('trendHeart', [
+      { label: 'hrv', data: p('hrv'), color: '--green', scale: 'ms', unit: ' ms', dp: 0, points: pts },
+      { label: 'rhr', data: p('rhr'), color: '--red', scale: 'bpm', unit: ' bpm', dp: 0, points: pts },
+    ], dayOpts);
+    lineChart('trendVitals', [
+      { label: 'spo2', data: p('spo2'), color: '--cyan', scale: '%', unit: '%', dp: 0, points: pts },
+      { label: 'skin', data: p('skinTemp'), color: '--orange', scale: 'c', unit: ' °C', dp: 2, points: pts },
+    ], dayOpts);
+    const act = state.activity.filter((a) => ymdUnix(a.ymd) >= cutoff && Number.isFinite(a.steps));
+    lineChart('trendSteps', [
+      { label: 'steps', data: act.map((a) => [ymdUnix(a.ymd), a.steps]), color: '--purple', dp: 0, bars: true },
+    ], dayOpts);
+  }
+
+  async function showNight(idx) {
+    state.idx = idx;
+    const n = state.nights[idx];
+    $('prevNight').disabled = idx <= 0;
+    $('nextNight').disabled = idx >= state.nights.length - 1;
+    $('nightLabel').textContent = dayLabel(n.ymd);
+    $('nightWindow').textContent = hm(n.startUnix) + ' → ' + hm(n.endUnix);
+    renderNightCards(n);
+    try {
+      const d = await getJson('/api/oura/nights/' + encodeURIComponent(n.ymd));
+      if (state.idx !== idx) return;
+      renderHypno(d);
+      renderOvernight(d);
+      const notes = [SOURCE_LABEL[d.hypnogram.source] || 'no staging'];
+      if (d.stagerQuality) {
+        notes.push('stager confidence ' + fmt(d.stagerQuality.meanConfidence, 0, '%') +
+          ' · ibi missing ' + fmt(d.stagerQuality.ibiMissingPct, 1, '%') +
+          ' · motion missing ' + fmt(d.stagerQuality.motionMissingPct, 1, '%'));
+      }
+      notes.push('norms score: open_health, from published sleep norms (NSF, Boulos 2019); not Oura\'s sleep score');
+      $('notes').innerHTML = notes.map(esc).join('<br>');
+      $('notes').hidden = false;
+    } catch (err) {
+      $('stageSource').textContent = 'failed to load night: ' + err.message;
+    }
+  }
+
+  function setVisible(on) {
+    ['nightSection', 'nightCards', 'hypnoPanel', 'overnightGrid', 'trendSection', 'trendGrid'].forEach((id) => { $(id).hidden = !on; });
+    $('noData').hidden = on;
+  }
+
+  async function load(keepIdx) {
+    try {
+      const st = await getJson('/api/oura/status');
+      renderStatus(st);
+      if (state.generatedAt === st.summaryGeneratedAt && state.nights.length) return;
+      state.generatedAt = st.summaryGeneratedAt;
+      const [nights, act] = await Promise.all([getJson('/api/oura/nights'), getJson('/api/oura/activity')]);
+      state.nights = nights.nights;
+      state.activity = act.days;
+      if (!state.nights.length) {
+        setVisible(false);
+        $('noData').textContent = 'Synced, but no nights recorded yet.';
+        $('noData').hidden = false;
+        return;
+      }
+      setVisible(true);
+      const idx = keepIdx && state.idx >= 0 ? Math.min(state.idx, state.nights.length - 1) : state.nights.length - 1;
+      await showNight(idx);
+      renderTrends();
+    } catch (err) {
+      setVisible(false);
+      $('syncText').textContent = err.status === 503 ? 'no data yet' : 'error';
+      if (err.status !== 503) $('noData').textContent = 'Failed to load Oura data: ' + err.message;
+    }
+  }
+
+  $('prevNight').addEventListener('click', () => { if (state.idx > 0) showNight(state.idx - 1); });
+  $('nextNight').addEventListener('click', () => { if (state.idx < state.nights.length - 1) showNight(state.idx + 1); });
+  $('rangeTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-days]');
+    if (!b) return;
+    state.days = Number(b.dataset.days);
+    $('rangeTabs').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    renderTrends();
+  });
+
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      Object.entries(state.charts).forEach(([id, u]) => u.setSize({ width: $(id).clientWidth, height: u.height }));
+      if (state.lastHypno) drawHypnogram(state.lastHypno);
+    }, 150);
+  });
+
+  load(false);
+  setInterval(() => load(true), 5 * 60 * 1000);
+})();
+</script>
+</body>
+</html>

@@ -11,3 +11,11 @@ tools/g2-plugin/dist/
 tools/g2-plugin/app.json
 *.ehpk
 tools/g2-plugin/last-version
+
+# Oura: Rust build output, health data, keys
+mac/oura-stager/target/
+*.db
+*.db-wal
+*.db-shm
+*.key
+oura-snapshot*

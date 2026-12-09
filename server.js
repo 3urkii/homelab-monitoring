@@ -18,6 +18,7 @@ const { normalizeServersConfig, validateServersConfig, checkCommand, isValidUser
 const { McSampler } = require('./lib/mc_sampler.js');
 const { rconExec } = require('./lib/rcon.js');
 const { validateCameraConfig, resolveCameraConfig, CameraStream } = require('./lib/camera.js');
+const { validateOuraConfig, OuraStore, registerOuraRoutes } = require('./lib/oura.js');
 
 const ROLLUP_INTERVAL_MS = 5 * 60 * 1000; // every 5 minutes
 const RANGE_PRESETS = {
@@ -175,6 +176,9 @@ function validateConfig(cfg) {
   if (cfg.spanishTrainer !== undefined) {
     const trainerErrors = validateTrainerConfig(cfg.spanishTrainer);
     for (const e of trainerErrors) errors.push(e);
+  }
+  if (cfg.oura !== undefined) {
+    for (const e of validateOuraConfig(cfg.oura)) errors.push(e);
   }
   if (errors.length) {
     throw new Error('config.js validation failed:\n  - ' + errors.join('\n  - '));
@@ -924,6 +928,15 @@ function main() {
         }
         res.status(502).json({ error: err.message });
       }
+    });
+  }
+
+  if (config.oura) {
+    // Page lives in private/, not public/, so it is only served through the gated route.
+    const ouraStore = new OuraStore(config.oura);
+    registerOuraRoutes(app, ouraStore, {
+      cfAccessEmails: config.oura.cfAccessEmails,
+      pagePath: path.join(__dirname, 'private', 'oura.html'),
     });
   }
 
