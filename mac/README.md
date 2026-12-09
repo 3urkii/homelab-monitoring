@@ -14,6 +14,7 @@ Ring → Mac (only host that talks to the ring) → Dashboard LXC `/srv/oura/` �
   5. `jq`: drop `profile`, `device.mac`; attach stager output as `nights[].stager` (match `start_ds`)
   6. `rsync` both files into `.incoming/`, `ssh … commit` renames them into `/srv/oura/`; reruns if `oura.db` changed meanwhile (max 2)
 - `oura-stager/`: Rust, `oura-analysis` @ open_oura `ef5d6c3` (same rev open_health pins). Stages each latest `bedtime_period` with open_oura's bundled GBT stager (Rust port of Oura's NSSA pipeline; trained on simulated nights; 92.6% epoch agreement with the official app on one user's 14 nights, not validated for this user). Build: `cargo build --release`.
+- `merge-phone.sh [--dry-run] <export.db> [target.db]`: after time away from the Mac, merge an open_health iOS raw export (AirDropped to ~/Downloads) into `~/.oura/oura.db`. Refuses while a sync runs, if the export lacks the `events` table, or holds another ring's serial. Backs up the target (`oura.db.pre-merge-<stamp>`), `INSERT OR IGNORE` events + `phone_anchors` in one transaction, open_oura `redecode`, `integrity_check`. `sync_state`/`device`/`readings` untouched. The push agent picks up the change. Tested by splitting a snapshot into overlapping Mac/phone halves: merged events and stager output identical to the unsplit DB. Not yet tested on a real phone export.
 - `lxc/oura-push-receive`: forced command for the push key. Allows `rsync --server` via `rrsync -wo /srv/oura/.incoming` or `commit`; everything else denied.
 
 ## Staging precedence (`lib/oura.js` `pickStaging`)

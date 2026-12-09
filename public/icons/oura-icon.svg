@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ring with crescent moon, purple on dark squircle">
+  <defs>
+    <radialGradient id="squircle" cx="50%" cy="40%" r="75%">
+      <stop offset="0" stop-color="#3e4253"/>
+      <stop offset="0.6" stop-color="#23252f"/>
+      <stop offset="1" stop-color="#15161e"/>
+    </radialGradient>
+    <linearGradient id="band" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#dec1ff"/>
+      <stop offset="0.5" stop-color="#bd93f9"/>
+      <stop offset="1" stop-color="#ff79c6"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0.55" stop-color="#bd93f9" stop-opacity="0"/>
+      <stop offset="0.75" stop-color="#bd93f9" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#bd93f9" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="crescent">
+      <rect width="512" height="512" fill="#fff"/>
+      <circle cx="292" cy="226" r="74" fill="#000"/>
+    </mask>
+  </defs>
+  <rect width="512" height="512" rx="112" ry="112" fill="url(#squircle)"/>
+  <circle cx="256" cy="256" r="230" fill="url(#halo)"/>
+  <circle cx="256" cy="256" r="160" fill="none" stroke="url(#band)" stroke-width="56"/>
+  <circle cx="246" cy="262" r="82" fill="#ffc0e2" mask="url(#crescent)"/>
+</svg>
