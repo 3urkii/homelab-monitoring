@@ -95,6 +95,17 @@ table.auto th { color: var(--comment); font-weight: 400; }
 }
 .range-tabs button[aria-pressed="true"] { color: var(--fg); border-color: var(--purple); background: var(--bg-alt); }
 
+.view-tabs { display: flex; gap: 0.4rem; border-bottom: 1px solid var(--current-line); }
+.view-tabs button {
+  background: transparent; color: var(--comment); border: 0; border-bottom: 2px solid transparent;
+  font-family: Rajdhani, "JetBrains Mono", monospace; font-size: 0.95rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.15em; padding: 0.4rem 0.9rem; margin-bottom: -1px; cursor: pointer;
+}
+.view-tabs button:hover { color: var(--fg); }
+.view-tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--pink); }
+.view { display: flex; flex-direction: column; gap: 1.5rem; }
+.view[hidden] { display: none; }
+
 .notice {
   font-family: "JetBrains Mono", monospace; font-size: 0.78rem; color: var(--comment);
   border: 1px dashed var(--current-line); border-radius: 8px; padding: 1rem; text-align: center;
@@ -142,7 +153,13 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
 <main>
   <div class="notice" id="noData" hidden>No Oura data on this host yet. The Mac pushes oura.db and summary.json after each sync.</div>
 
-  <section id="nightSection" hidden>
+  <nav class="view-tabs" id="viewTabs" role="tablist" aria-label="oura views" hidden>
+    <button type="button" role="tab" id="tabSleep" data-view="sleep" aria-controls="sleepView" aria-selected="true">sleep</button>
+    <button type="button" role="tab" id="tabActivity" data-view="activity" aria-controls="activityView" aria-selected="false">activity</button>
+  </nav>
+
+  <div class="view" id="sleepView" role="tabpanel" aria-labelledby="tabSleep" hidden>
+  <section id="nightSection">
     <div class="section-title">
       <span><span class="accent">&gt;</span>night</span>
       <div class="night-nav">
@@ -154,9 +171,9 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
     </div>
   </section>
 
-  <div class="cards" id="nightCards" hidden></div>
+  <div class="cards" id="nightCards"></div>
 
-  <section class="panel" id="hypnoPanel" hidden>
+  <section class="panel" id="hypnoPanel">
     <div class="section-title"><span><span class="accent">&gt;</span>sleep stages</span><span class="hint" id="stageSource"></span></div>
     <div class="hypno"><canvas id="hypnoCanvas"></canvas></div>
     <div class="hypno-axis" id="hypnoAxis"></div>
@@ -168,17 +185,17 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
     </table>
   </section>
 
-  <div class="grid-2" id="overnightGrid" hidden>
+  <div class="grid-2" id="overnightGrid">
     <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>heart rate · hrv</span></div><div class="chart" id="chartHr"></div></section>
     <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>spo2</span></div><div class="chart" id="chartSpo2"></div></section>
     <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>skin temperature</span></div><div class="chart" id="chartTemp"></div></section>
     <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>movement</span></div><div class="chart" id="chartMotion"></div></section>
   </div>
 
-  <section id="trendSection" hidden>
+  <section>
     <div class="section-title">
-      <span><span class="accent">&gt;</span>trends</span>
-      <span class="range-tabs" id="rangeTabs">
+      <span><span class="accent">&gt;</span>sleep trends</span>
+      <span class="range-tabs" data-range-tabs>
         <button type="button" data-days="14" aria-pressed="false">14d</button>
         <button type="button" data-days="30" aria-pressed="true">30d</button>
         <button type="button" data-days="90" aria-pressed="false">90d</button>
@@ -186,14 +203,49 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
       </span>
     </div>
   </section>
-  <div class="grid-2" id="trendGrid" hidden>
+  <div class="grid-2">
     <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>sleep (h)</span></div><div class="chart" id="trendSleep"></div></section>
     <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>hrv · resting hr</span></div><div class="chart" id="trendHeart"></div></section>
     <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>spo2 · skin temp</span></div><div class="chart" id="trendVitals"></div></section>
-    <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>steps</span></div><div class="chart" id="trendSteps"></div></section>
   </div>
 
   <section class="notes" id="notes" hidden></section>
+  </div>
+
+  <div class="view" id="activityView" role="tabpanel" aria-labelledby="tabActivity" hidden>
+    <section>
+      <div class="section-title">
+        <span><span class="accent">&gt;</span>day</span>
+        <div class="night-nav">
+          <button type="button" id="prevDay" aria-label="previous day">&lsaquo;</button>
+          <span class="night-label" id="dayLabel">--</span>
+          <button type="button" id="nextDay" aria-label="next day">&rsaquo;</button>
+        </div>
+      </div>
+    </section>
+    <div class="cards" id="dayCards"></div>
+    <div class="notice" id="noActivity" hidden>No activity days recorded yet.</div>
+
+    <section>
+      <div class="section-title">
+        <span><span class="accent">&gt;</span>activity trends</span>
+        <span class="range-tabs" data-range-tabs>
+          <button type="button" data-days="14" aria-pressed="false">14d</button>
+          <button type="button" data-days="30" aria-pressed="true">30d</button>
+          <button type="button" data-days="90" aria-pressed="false">90d</button>
+          <button type="button" data-days="0" aria-pressed="false">all</button>
+        </span>
+      </div>
+    </section>
+    <div class="grid-2">
+      <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>steps</span></div><div class="chart" id="trendSteps"></div></section>
+      <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>energy (kcal)</span></div><div class="chart" id="trendKcal"></div></section>
+      <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>distance (km)</span></div><div class="chart" id="trendDistance"></div></section>
+      <section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>recent days</span></div>
+        <table class="auto" id="dayTable"><thead><tr><th>day</th><th>steps</th><th>active</th><th>total</th><th>km</th></tr></thead><tbody></tbody></table>
+      </section>
+    </div>
+  </div>
 </main>
 
 <footer><span class="prompt">$</span>oura ring · open_oura → mac → /srv/oura · read-only</footer>
@@ -216,7 +268,7 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
     signals: 'staging: open_health signal estimate (rough)',
   };
 
-  const state = { nights: [], activity: [], idx: -1, days: 30, generatedAt: null, charts: {} };
+  const state = { nights: [], activity: [], idx: -1, dayIdx: -1, days: 30, view: 'sleep', generatedAt: null, charts: {} };
 
   function cssVar(name) {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888';
@@ -397,7 +449,7 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
       if (seen.includes(sc)) return;
       seen.push(sc);
       scales[sc] = s.bars ? { range: (_u, _min, max) => [0, max > 0 ? max * 1.1 : 1] } : { range: yRange };
-      axes.push(axisOpts({ scale: sc, side: seen.length === 1 ? 3 : 1, grid: { show: seen.length === 1, stroke: cssVar('--current-line'), width: 1 }, size: 46 }));
+      axes.push(axisOpts({ scale: sc, side: seen.length === 1 ? 3 : 1, grid: { show: seen.length === 1, stroke: cssVar('--current-line'), width: 1 }, size: 56 }));
     });
     const u = new uPlot({
       width: el.clientWidth || 400,
@@ -435,15 +487,19 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
 
   function ymdUnix(ymd) { return Math.floor(new Date(ymd + 'T07:00:00').getTime() / 1000); }
 
-  function renderTrends() {
+  function trendWindow() {
     const now = Date.now() / 1000;
     const cutoff = state.days ? now - state.days * 86400 : -Infinity;
+    const allX = state.nights.map((n) => ymdUnix(n.ymd)).concat(state.activity.map((a) => ymdUnix(a.ymd)));
+    const xMin = state.days ? cutoff : Math.min(...allX) - 86400;
+    return { cutoff, dayOpts: { xValues: dayValues, xRange: [xMin, now + 43200], xIncrs: [86400, 2 * 86400, 7 * 86400, 14 * 86400, 30 * 86400] } };
+  }
+
+  function renderSleepTrends() {
+    const { cutoff, dayOpts } = trendWindow();
     const ns = state.nights.filter((n) => ymdUnix(n.ymd) >= cutoff);
     const p = (key, scale = 1) => ns.filter((n) => Number.isFinite(n[key])).map((n) => [ymdUnix(n.ymd), n[key] * scale]);
     const pts = ns.length < 15;
-    const allX = state.nights.map((n) => ymdUnix(n.ymd)).concat(state.activity.map((a) => ymdUnix(a.ymd)));
-    const xMin = state.days ? cutoff : Math.min(...allX) - 86400;
-    const dayOpts = { xValues: dayValues, xRange: [xMin, now + 43200], xIncrs: [86400, 2 * 86400, 7 * 86400, 14 * 86400, 30 * 86400] };
     lineChart('trendSleep', [
       { label: 'asleep', data: p('asleepMin', 1 / 60), color: '--fg', unit: 'h', dp: 1, points: pts },
       { label: 'deep', data: p('deepMin', 1 / 60), color: '--pink', unit: 'h', dp: 1, points: pts },
@@ -457,10 +513,27 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
       { label: 'spo2', data: p('spo2'), color: '--cyan', scale: '%', unit: '%', dp: 0, points: pts },
       { label: 'skin', data: p('skinTemp'), color: '--orange', scale: 'c', unit: ' °C', dp: 2, points: pts },
     ], dayOpts);
-    const act = state.activity.filter((a) => ymdUnix(a.ymd) >= cutoff && Number.isFinite(a.steps));
-    lineChart('trendSteps', [
-      { label: 'steps', data: act.map((a) => [ymdUnix(a.ymd), a.steps]), color: '--purple', dp: 0, bars: true },
+  }
+
+  function renderActivityTrends() {
+    const { cutoff, dayOpts } = trendWindow();
+    const act = state.activity.filter((a) => ymdUnix(a.ymd) >= cutoff);
+    const pts = act.length < 15;
+    const p = (key, scale = 1) => act.filter((a) => Number.isFinite(a[key])).map((a) => [ymdUnix(a.ymd), a[key] * scale]);
+    lineChart('trendSteps', [{ label: 'steps', data: p('steps'), color: '--purple', dp: 0, bars: true }], dayOpts);
+    lineChart('trendKcal', [
+      { label: 'total', data: p('totalKcal'), color: '--fg', unit: ' kcal', dp: 0, points: pts },
+      { label: 'active', data: p('activeKcal'), color: '--orange', unit: ' kcal', dp: 0, points: pts },
     ], dayOpts);
+    lineChart('trendDistance', [{ label: 'distance', data: p('distanceM', 1 / 1000), color: '--cyan', unit: ' km', dp: 1, bars: true }], dayOpts);
+    $('dayTable').querySelector('tbody').innerHTML = state.activity.slice(-14).reverse().map((a) =>
+      '<tr><td>' + esc(dayLabel(a.ymd)) + '</td><td>' + fmt(a.steps, 0) + '</td><td>' + fmt(a.activeKcal, 0) +
+      '</td><td>' + fmt(a.totalKcal, 0) + '</td><td>' + fmt(Number.isFinite(a.distanceM) ? a.distanceM / 1000 : NaN, 1) + '</td></tr>').join('');
+  }
+
+  function renderTrends() {
+    if (state.view === 'activity') renderActivityTrends();
+    else renderSleepTrends();
   }
 
   async function showNight(idx) {
@@ -490,8 +563,48 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
     }
   }
 
+  // ---------- activity day ----------
+  function showDay(idx) {
+    const has = state.activity.length > 0;
+    $('noActivity').hidden = has;
+    $('dayCards').hidden = !has;
+    if (!has) { $('dayLabel').textContent = '--'; $('prevDay').disabled = $('nextDay').disabled = true; return; }
+    state.dayIdx = idx;
+    const a = state.activity[idx];
+    $('prevDay').disabled = idx <= 0;
+    $('nextDay').disabled = idx >= state.activity.length - 1;
+    $('dayLabel').textContent = dayLabel(a.ymd);
+    const week = state.activity.slice(Math.max(0, idx - 6), idx + 1).filter((d) => Number.isFinite(d.steps));
+    const avg = week.length ? week.reduce((s, d) => s + d.steps, 0) / week.length : NaN;
+    $('dayCards').innerHTML = [
+      card('steps', fmt(a.steps, 0), '7d avg ' + fmt(avg, 0)),
+      card('active', fmt(a.activeKcal, 0) + '<small>kcal</small>', 'movement energy'),
+      card('total', fmt(a.totalKcal, 0) + '<small>kcal</small>', 'incl. resting'),
+      card('distance', fmt(Number.isFinite(a.distanceM) ? a.distanceM / 1000 : NaN, 1) + '<small>km</small>', 'estimated from steps'),
+    ].join('');
+  }
+
+  // ---------- view tabs ----------
+  function setView(view, push) {
+    if (view !== 'sleep' && view !== 'activity') view = 'sleep';
+    state.view = view;
+    $('viewTabs').querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === view)));
+    if (!$('viewTabs').hidden) {
+      $('sleepView').hidden = view !== 'sleep';
+      $('activityView').hidden = view !== 'activity';
+    }
+    if (push && location.hash !== '#' + view) history.replaceState(null, '', '#' + view);
+    // Charts in a hidden view were sized against 0 width: redraw the visible one.
+    if (state.nights.length || state.activity.length) {
+      renderTrends();
+      if (view === 'sleep' && state.idx >= 0) showNight(state.idx);
+    }
+  }
+
   function setVisible(on) {
-    ['nightSection', 'nightCards', 'hypnoPanel', 'overnightGrid', 'trendSection', 'trendGrid'].forEach((id) => { $(id).hidden = !on; });
+    $('viewTabs').hidden = !on;
+    $('sleepView').hidden = !on || state.view !== 'sleep';
+    $('activityView').hidden = !on || state.view !== 'activity';
     $('noData').hidden = on;
   }
 
@@ -504,16 +617,20 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
       const [nights, act] = await Promise.all([getJson('/api/oura/nights'), getJson('/api/oura/activity')]);
       state.nights = nights.nights;
       state.activity = act.days;
-      if (!state.nights.length) {
+      if (!state.nights.length && !state.activity.length) {
         setVisible(false);
         $('noData').textContent = 'Synced, but no nights recorded yet.';
         $('noData').hidden = false;
         return;
       }
       setVisible(true);
-      const idx = keepIdx && state.idx >= 0 ? Math.min(state.idx, state.nights.length - 1) : state.nights.length - 1;
-      await showNight(idx);
+      const dayIdx = keepIdx && state.dayIdx >= 0 ? Math.min(state.dayIdx, state.activity.length - 1) : state.activity.length - 1;
+      showDay(dayIdx);
       renderTrends();
+      if (state.nights.length) {
+        const idx = keepIdx && state.idx >= 0 ? Math.min(state.idx, state.nights.length - 1) : state.nights.length - 1;
+        if (state.view === 'sleep') await showNight(idx); else state.idx = idx;
+      }
     } catch (err) {
       setVisible(false);
       $('syncText').textContent = err.status === 503 ? 'no data yet' : 'error';
@@ -523,13 +640,20 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
 
   $('prevNight').addEventListener('click', () => { if (state.idx > 0) showNight(state.idx - 1); });
   $('nextNight').addEventListener('click', () => { if (state.idx < state.nights.length - 1) showNight(state.idx + 1); });
-  $('rangeTabs').addEventListener('click', (e) => {
+  $('prevDay').addEventListener('click', () => { if (state.dayIdx > 0) showDay(state.dayIdx - 1); });
+  $('nextDay').addEventListener('click', () => { if (state.dayIdx < state.activity.length - 1) showDay(state.dayIdx + 1); });
+  document.querySelectorAll('[data-range-tabs]').forEach((tabs) => tabs.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-days]');
     if (!b) return;
     state.days = Number(b.dataset.days);
-    $('rangeTabs').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    document.querySelectorAll('[data-range-tabs] button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.days === b.dataset.days)));
     renderTrends();
+  }));
+  $('viewTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-view]');
+    if (b) setView(b.dataset.view, true);
   });
+  window.addEventListener('hashchange', () => setView(location.hash.slice(1), false));
 
   let resizeTimer = null;
   window.addEventListener('resize', () => {
@@ -540,6 +664,8 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
     }, 150);
   });
 
+  state.view = location.hash.slice(1) === 'activity' ? 'activity' : 'sleep';
+  setView(state.view, false);
   load(false);
   setInterval(() => load(true), 5 * 60 * 1000);
 })();
