@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>burkii.home / minecraft</title>
 <link rel="icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -429,10 +429,12 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
   .status-chip .dot { animation: none; }
 }
 </style>
+<link rel="stylesheet" href="/responsive.css">
+<script src="/responsive.js"></script>
 <script src="/theme.js" defer></script>
 <script src="/weather.js" defer></script>
 </head>
-<body>
+<body data-page="plan">
 <div class="page-chrome">
 <header class="page-header page-header--sub">
   <a class="back-btn" href="/" aria-label="back to dashboard">&larr;</a>
@@ -518,7 +520,7 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
 
   <section id="playersSection">
     <div class="section-title"><span class="accent">&gt;</span>PLAYERS</div>
-    <div class="table-wrapper">
+    <div class="table-wrapper" role="region" aria-label="Players, scroll for more columns" tabindex="0">
       <table class="players-table">
         <thead>
           <tr>
@@ -637,10 +639,12 @@ function effectiveWindow(base, n) {
 
 function smartTickValues(suffix, digits) {
   return function (u, vals) {
+    // The legend retains units; compact axes reserve room for the data itself.
+    var unit = u.width < 480 ? '' : (suffix || '');
     return vals.map(function (v) {
       if (v == null) return '';
-      if (Math.abs(v) >= 1000) return (v / 1000).toFixed(1) + 'k' + (suffix || '');
-      return (digits != null ? v.toFixed(digits) : Math.round(v)) + (suffix || '');
+      if (Math.abs(v) >= 1000) return (v / 1000).toFixed(1) + 'k' + unit;
+      return (digits != null ? v.toFixed(digits) : Math.round(v)) + unit;
     });
   };
 }
@@ -857,9 +861,17 @@ function renderUnifiedChart() {
   if (unifiedChart) unifiedChart.destroy();
   resetBtn.classList.remove('visible');
 
+  // ALL can have four vertical axes. Share the available width among them
+  // instead of spending the entire compact chart on fixed 50px axis gutters.
+  var verticalAxes = axesCfg.slice(1);
+  verticalAxes.forEach(function (axis) {
+    axis.size = function (u) { return Math.min(50, Math.max(26, (u.width - 134) / verticalAxes.length)); };
+    axis.gap = 2;
+    axis.ticks = { ...axis.ticks, size: 2 };
+  });
+
   unifiedChart = new uPlot({
-    width: container.clientWidth,
-    height: container.clientHeight - 10,
+    ...HomelabLayout.chartSize(container),
     padding: [8, 16, 8, 8],
     cursor: { drag: { x: true, y: false, setScale: true } },
     scales: scalesCfg,
@@ -878,6 +890,7 @@ function renderUnifiedChart() {
       }],
     },
   }, seriesData, container);
+  resizeChart();
 }
 
 /* ── Playerbase ── */
@@ -1104,17 +1117,8 @@ async function init() {
   }
 }
 
-/* ── Resize ── */
-var resizeTimer;
-window.addEventListener('resize', function () {
-  clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(function () {
-    if (unifiedChart) {
-      var c = document.getElementById('unifiedChart');
-      unifiedChart.setSize({ width: c.clientWidth, height: c.clientHeight - 10 });
-    }
-  }, 200);
-});
+/* Resize the existing plot so ranges, series and zoom survive. */
+const resizeChart = HomelabLayout.observeChart(document.getElementById('unifiedChart'), () => unifiedChart);
 
 document.getElementById('rangePicker').addEventListener('click', function (e) {
   var btn = e.target.closest('.range-btn');

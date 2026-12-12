@@ -133,9 +133,11 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
   .card .value { font-size: 1.15rem; }
 }
 </style>
+<link rel="stylesheet" href="/responsive.css">
+<script src="/responsive.js"></script>
 <script src="/theme.js" defer></script>
 </head>
-<body>
+<body data-page="oura">
 <header class="page-header page-header--sub">
   <a class="back-btn" href="/" aria-label="back to dashboard">&larr;</a>
   <span class="brand brand--compact">
@@ -655,14 +657,23 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
   });
   window.addEventListener('hashchange', () => setView(location.hash.slice(1), false));
 
-  let resizeTimer = null;
-  window.addEventListener('resize', () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => {
+  // Resize charts as soon as their box changes (fold, rotate, split view), without a
+  // debounce that would leave them overflowing the narrower page in the meantime.
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver((entries) => entries.forEach((entry) => {
+      const el = entry.target;
+      if (el.id === 'hypnoCanvas') { if (state.lastHypno && el.clientWidth) drawHypnogram(state.lastHypno); return; }
+      const u = state.charts[el.id], w = Math.floor(entry.contentRect.width);
+      if (u && w && u.width !== w) u.setSize({ width: w, height: u.height });
+    }));
+    document.querySelectorAll('.chart').forEach((el) => ro.observe(el));
+    ro.observe($('hypnoCanvas'));
+  } else {
+    window.addEventListener('resize', () => {
       Object.entries(state.charts).forEach(([id, u]) => u.setSize({ width: $(id).clientWidth, height: u.height }));
       if (state.lastHypno) drawHypnogram(state.lastHypno);
-    }, 150);
-  });
+    });
+  }
 
   state.view = location.hash.slice(1) === 'activity' ? 'activity' : 'sleep';
   setView(state.view, false);

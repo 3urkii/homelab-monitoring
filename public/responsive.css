@@ -1,0 +1,184 @@
+/* Space-driven layouts shared by every page. Keep the existing theme tokens. */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+html { -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+body { min-height: 100dvh; }
+main, main > *, section, .header-chrome, .header-tools { min-width: 0; }
+main {
+  padding-left: max(1.5rem, var(--safe-left));
+  padding-right: max(1.5rem, var(--safe-right));
+}
+footer { padding-bottom: max(1.5rem, var(--safe-bottom)); overflow-wrap: anywhere; }
+.page-header {
+  padding-top: max(0.6rem, var(--safe-top));
+  padding-left: max(0.85rem, var(--safe-left));
+  padding-right: max(0.85rem, var(--safe-right));
+}
+.page-subbar {
+  flex-wrap: wrap;
+  padding-left: max(0.75rem, var(--safe-left));
+  padding-right: max(0.75rem, var(--safe-right));
+}
+.header-chrome { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+.header-tools, .server-nav { max-width: 100%; }
+.server-nav { min-width: 0; }
+.server-nav a { overflow-wrap: anywhere; }
+.weather-panel, .theme-picker-menu {
+  max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 2rem);
+  max-height: calc(var(--visual-height, 100dvh) - var(--chrome-height, 5rem) - 1rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.tile-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+.machines-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 23.75rem), 1fr)); }
+.room-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.25rem), 1fr)); }
+.tile, .card, .room-card, .stat-card, .playerbase-item { min-width: 0; }
+.tile-stat-line, .tile-foot, .net-row, .card-header { flex-wrap: wrap; }
+.tile-body, .tile-foot, .card-name, .room-meta, .error-banner, .stat-value {
+  overflow-wrap: anywhere;
+}
+.alert-row { grid-template-columns: auto minmax(0, 1fr); overflow-wrap: anywhere; }
+.alert-row .meta { grid-column: 2; }
+.guest-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+
+/* Dialogs stay open and scroll internally when height or safe areas change. */
+.room-sheet, .tv-remote-sheet {
+  max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 1.5rem);
+  max-height: calc(var(--visual-height, 100dvh) - var(--safe-top) - var(--safe-bottom) - 1.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+html:has(.room-sheet[open], .chart-modal.open) { overflow: hidden; }
+.room-sheet .sheet-inner, .tv-remote-sheet .sheet-inner {
+  max-height: none;
+  overflow: visible;
+  padding-bottom: max(1.2rem, var(--safe-bottom));
+}
+.room-sheet { container-type: inline-size; }
+.sheet-head > div { min-width: 0; }
+.sheet-head .room-name { white-space: normal; overflow-wrap: anywhere; }
+.sheet-close { flex-shrink: 0; }
+.master-row, .light-row { flex-wrap: wrap; }
+.light-row .light-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+@container (max-width: 390px) {
+  .light-row .light-name { flex-basis: calc(100% - 6rem); }
+  .light-row input.brightness { flex-basis: 45%; }
+  .master-row .label { min-width: 0; }
+}
+
+.chart-modal {
+  top: var(--visual-top, 0px);
+  bottom: auto;
+  height: var(--visual-height, 100dvh);
+  padding: max(0.75rem, var(--safe-top)) max(0.75rem, var(--safe-right))
+    max(0.75rem, var(--safe-bottom)) max(0.75rem, var(--safe-left));
+}
+.chart-modal[hidden] { display: none; }
+.chart-modal-content {
+  min-width: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem;
+}
+.chart-modal-header { gap: 0.5rem; flex: none; }
+.chart-modal-title { min-width: 6rem; }
+.chart-modal-close { margin-left: auto; flex-shrink: 0; }
+.chart-range-picker, .range-picker, .preset-picker, .chart-toolbar-right {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.chart-canvas {
+  flex: none;
+  min-height: 0;
+  height: clamp(12rem, 50dvh, 26rem);
+  min-width: 0;
+}
+.chart-container { height: clamp(16rem, 48dvh, 24rem); min-width: 0; }
+.chart-status, .chart-empty { padding: 1rem; text-align: center; overflow-wrap: anywhere; }
+.u-legend { display: flex !important; justify-content: center; }
+.u-legend tbody { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 0.6rem; min-width: 0; }
+.u-legend .u-series { display: inline-flex; align-items: center; margin: 0 !important; }
+.u-legend th, .u-legend td { padding: 0; }
+.table-wrapper { max-width: 100%; overscroll-behavior-x: contain; }
+.players-table { min-width: 38rem; }
+.console-input { min-width: min(100%, 11rem); max-width: 100%; }
+.section-header, .log-toolbar { flex-wrap: wrap; }
+
+/* Conversation pages use the visible area, including keyboard-driven changes.
+   Resizing changes geometry only; transcript, drafts and session objects stay put. */
+body.conversation-page {
+  position: fixed;
+  inset-inline: 0;
+  top: var(--visual-top, 0px);
+  height: var(--visual-height, 100dvh);
+  min-height: 0;
+  overflow: hidden;
+}
+.conversation-page .page-chrome { flex: none; }
+.conversation-page main { flex: 1; min-height: 0; padding-top: 0.75rem; }
+.conversation-page .transcript { min-height: 0; overscroll-behavior-y: contain; }
+.conversation-page .transcript > * { flex-shrink: 0; }
+.conversation-page .empty-state[hidden] { display: none; }
+.conversation-page .empty-state { padding: 1rem 0; }
+.conversation-page .msg { min-width: 0; }
+.conversation-page .msg-bubble, .msg-translation, .msg-correction { overflow-wrap: anywhere; }
+.conversation-page .composer {
+  flex: none;
+  position: static;
+  padding-bottom: max(0.5rem, var(--safe-bottom));
+}
+.conversation-page textarea {
+  min-width: 0;
+  font-size: 1rem;
+  max-height: min(180px, 25dvh, calc(var(--visual-height, 100dvh) * 0.25));
+  overflow-y: auto;
+}
+.conversation-page .composer-foot { flex-wrap: wrap; gap: 0.25rem 0.75rem; }
+.conversation-page .example { overflow-wrap: anywhere; }
+.conversation-page .autospeak { min-height: 44px; }
+.tts-btn { align-items: center; justify-content: center; }
+
+/* Add columns only when their content has room. */
+@media (min-width: 880px) {
+  body[data-page="plan"] main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  body[data-page="plan"] main > :is(.error-banner, section:first-of-type, section:nth-of-type(2), #playersSection, #mcLogsSection) {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 520px) {
+  main { padding-left: max(1rem, var(--safe-left)); padding-right: max(1rem, var(--safe-right)); }
+  body[data-page="landing"] main { padding-top: 1.25rem; padding-bottom: 1.25rem; }
+  .tile { min-height: 140px; }
+  .chart-modal-title { flex-basis: calc(100% - 4rem); }
+  .chart-modal-close { order: -1; }
+  .chart-modal-title { order: -2; }
+  .chart-toolbar-right { justify-content: flex-start; }
+  .stat-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
+}
+@media (max-height: 500px) {
+  /* Keep content reachable below sticky chrome in short landscape windows. */
+  body:not(.conversation-page) .page-chrome { position: relative; }
+  .conversation-page main { padding-top: 0.25rem; }
+  .conversation-page .transcript { padding-bottom: 0.25rem; }
+  .conversation-page .composer { padding-top: 0.25rem; }
+  .conversation-page .composer-foot { margin-top: 0; }
+}
+@media (any-pointer: coarse) {
+  button, summary, .toggle, .back-btn, .es-btn, .server-nav a, .room-card-info, .u-legend .u-series {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .back-btn, .theme-picker-btn, .tv-chip, .chart-modal-close, .sheet-close, .swatch {
+    width: 44px;
+    height: 44px;
+  }
+  .es-btn, .server-nav a { display: inline-flex; align-items: center; justify-content: center; }
+  input[type="range"].brightness { height: 44px; }
+  input:not([type="range"]):not([type="checkbox"]):not([type="color"]), select { font-size: 1rem; }
+}
