@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>chat — burkii.home</title>
 <link rel="icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -255,10 +255,12 @@ main {
   .msg, .typing span, .status-chip[data-status="working"] .dot { animation: none; }
 }
 </style>
+<link rel="stylesheet" href="/responsive.css">
+<script src="/responsive.js"></script>
 <script src="/theme.js" defer></script>
 <script src="/weather.js" defer></script>
 </head>
-<body>
+<body data-page="chat" class="conversation-page">
 <div class="page-chrome">
 <header class="page-header page-header--sub">
   <a class="back-btn" href="/" aria-label="back to dashboard">&larr;</a>
@@ -315,7 +317,7 @@ main {
   <form class="composer" id="composer">
     <div class="composer-inner">
       <span class="prompt">$</span>
-      <textarea id="input" rows="1" placeholder="type a command or question…" autocomplete="off" spellcheck="true"></textarea>
+      <textarea id="input" rows="1" aria-label="Message" placeholder="type a command or question…" autocomplete="off" spellcheck="true"></textarea>
       <button type="submit" id="sendBtn">send</button>
     </div>
     <div class="composer-foot">
@@ -403,7 +405,7 @@ function autosize() {
 inputEl.addEventListener('input', autosize);
 
 inputEl.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
     e.preventDefault();
     composer.requestSubmit();
   }
@@ -466,11 +468,14 @@ composer.addEventListener('submit', async (e) => {
   } finally {
     inFlight = false;
     sendBtn.disabled = false;
-    inputEl.focus();
+    if (document.activeElement === inputEl || document.activeElement === sendBtn) {
+      inputEl.focus({ preventScroll: true });
+    }
   }
 });
 
-inputEl.focus();
+// Avoid opening the software keyboard on arrival.
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) inputEl.focus({ preventScroll: true });
 fetch('/api/espanol/config')
   .then((r) => { if (r.ok) document.getElementById('esBtn').hidden = false; })
   .catch(() => {});

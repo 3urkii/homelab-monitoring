@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>burkii.home / monitoring</title>
 <link rel="icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -535,10 +535,12 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
   user-select: none;
 }
 </style>
+<link rel="stylesheet" href="/responsive.css">
+<script src="/responsive.js"></script>
 <script src="/theme.js" defer></script>
 <script src="/weather.js" defer></script>
 </head>
-<body>
+<body data-page="monitoring">
 <div class="page-chrome">
 <header class="page-header page-header--sub">
   <a class="back-btn" href="/" aria-label="back to dashboard">&larr;</a>
@@ -599,7 +601,7 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
   </section>
 </main>
 <div class="chart-modal" id="chartModal" hidden>
-  <div class="chart-modal-content">
+  <div class="chart-modal-content" role="dialog" aria-modal="true" aria-labelledby="chartModalTitle">
     <div class="chart-modal-header">
       <div class="chart-modal-title" id="chartModalTitle">—</div>
       <div class="chart-range-picker" id="chartRangePicker">
@@ -897,6 +899,7 @@ let uplotLoadPromise = null;
 let chartInstance = null;
 let chartEntity = null;
 let chartRange = '24h';
+let chartReturnFocus = null;
 
 function loadUplot() {
   if (typeof uPlot !== 'undefined') return Promise.resolve();
@@ -917,12 +920,15 @@ function setChartStatus(msg) {
 }
 
 async function openChart(entity) {
+  chartReturnFocus = document.activeElement;
   chartEntity = entity;
   const modal = document.getElementById('chartModal');
   const title = document.getElementById('chartModalTitle');
   title.textContent = entity.guest ? `${entity.machine} · ${entity.guest}` : entity.machine;
   updateGrafanaLink();
   modal.hidden = false;
+  document.querySelectorAll('main, .page-chrome, footer').forEach((el) => { el.inert = true; });
+  document.getElementById('chartModalClose').focus({ preventScroll: true });
   requestAnimationFrame(() => modal.classList.add('open'));
   setChartStatus('loading uPlot…');
   try {
@@ -967,6 +973,8 @@ function closeChart() {
       chartInstance = null;
     }
     chartEntity = null;
+    document.querySelectorAll('main, .page-chrome, footer').forEach((el) => { el.inert = false; });
+    if (chartReturnFocus?.isConnected) chartReturnFocus.focus({ preventScroll: true });
   }, 160);
 }
 
@@ -1025,8 +1033,7 @@ function renderChart(data) {
   const mkSeries = (cfg) => splinePath ? { ...cfg, paths: splinePath, points: { show: false } } : { ...cfg, points: { show: false } };
 
   const opts = {
-    width: canvas.clientWidth || 800,
-    height: canvas.clientHeight || 360,
+    ...HomelabLayout.chartSize(canvas),
     padding: [8, 16, 8, 8],
     cursor: { drag: { x: true, y: false, setScale: true } },
     scales: {
@@ -1068,15 +1075,25 @@ function renderChart(data) {
   };
 
   chartInstance = new uPlot(opts, [timestamps, cpu, memPct, diskPct, netRxMB, netTxMB], canvas);
+  resizeChart();
 }
+
+const resizeChart = HomelabLayout.observeChart(document.getElementById('chartCanvas'), () => chartInstance);
 
 document.getElementById('chartModalClose').addEventListener('click', closeChart);
 document.getElementById('chartModal').addEventListener('click', (e) => {
   if (e.target.id === 'chartModal') closeChart();
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !document.getElementById('chartModal').hidden) {
-    closeChart();
+  const modal = document.getElementById('chartModal');
+  if (modal.hidden) return;
+  if (e.key === 'Escape') closeChart();
+  if (e.key === 'Tab') {
+    const controls = [...modal.querySelectorAll('button')].filter((el) => !el.disabled && getComputedStyle(el).opacity !== '0');
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
 });
 document.getElementById('chartResetBtn').addEventListener('click', function () {

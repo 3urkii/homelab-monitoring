@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>burkii.home / lights</title>
 <link rel="icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -261,12 +261,14 @@ input[type=range].brightness {
   .all-off-btn { transition: none; }
 }
 </style>
+<link rel="stylesheet" href="/responsive.css">
+<script src="/responsive.js"></script>
 <script src="/theme.js" defer></script>
 <script src="/weather.js" defer></script>
 <script src="/tv.js" defer></script>
 <script src="/camera.js" defer></script>
 </head>
-<body>
+<body data-page="lights">
 <div class="page-chrome">
 <header class="page-header page-header--sub">
   <a class="back-btn" href="/" aria-label="back to dashboard">&larr;</a>
