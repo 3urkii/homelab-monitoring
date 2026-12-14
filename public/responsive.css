@@ -34,7 +34,11 @@ footer { padding-bottom: max(1.5rem, var(--safe-bottom)); overflow-wrap: anywher
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.tile-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+/* Landing tiles: 2 columns from ~33rem (unfolded Duo inner screen), never 3 (4 tiles → 2×2, not 3+1). */
+.tile-grid {
+  grid-template-columns: repeat(auto-fit,
+    minmax(min(100%, max(16rem, calc((100% - 2rem) / 3 + 1px))), 1fr));
+}
 .machines-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 23.75rem), 1fr)); }
 .room-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.25rem), 1fr)); }
 .tile, .card, .room-card, .stat-card, .playerbase-item { min-width: 0; }
@@ -153,8 +157,7 @@ body.conversation-page {
 }
 @media (max-width: 520px) {
   main { padding-left: max(1rem, var(--safe-left)); padding-right: max(1rem, var(--safe-right)); }
-  body[data-page="landing"] main { padding-top: 1.25rem; padding-bottom: 1.25rem; }
-  .tile { min-height: 140px; }
+  body[data-page="landing"] main { padding-top: 0.9rem; padding-bottom: 1.25rem; }
   .chart-modal-title { flex-basis: calc(100% - 4rem); }
   .chart-modal-close { order: -1; }
   .chart-modal-title { order: -2; }
