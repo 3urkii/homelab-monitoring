@@ -115,6 +115,14 @@ Screenshots and `results.json` are written to `artifacts/responsive` (gitignored
 They use mock data except the Oura pages, which show whatever the dev server's
 `OURA_DIR` holds: on the Mac that is real ring data, so they stay local.
 
+December 14, 2026, compact landing for the folded Duo cover screen (about 345 CSS px
+usable beside the system's right-hand strip): at ≤520px the header shares one row
+(brackets dropped ≤400px, wraps below ~334px), hero and section label are hidden, and
+tiles drop min-height with the foot line moved into the title row. `.tile-grid` caps at
+2 columns (4 tiles → 2×2 on the inner screen and desktop, never 3+1). Measured: all 4
+tiles visible at 345×650 (last tile bottom 548px) and 382×580; at 320×568 the last tile
+ends 9px below the fold. 106 layout checks passed.
+
 ## Device acceptance checks still required
 
 The automated checks use desktop Chromium with viewport/touch emulation and mock
