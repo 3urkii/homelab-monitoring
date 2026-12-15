@@ -1,6 +1,6 @@
 {
   "card": {
-    "containerTotalNum": 5,
+    "containerTotalNum": 6,
     "textObject": [
       {
         "containerID": 1,
@@ -13,7 +13,7 @@
       },
       {
         "containerID": 2,
-        "containerName": "alerts",
+        "containerName": "weather",
         "xPosition": 12,
         "yPosition": 36,
         "width": 328,
@@ -22,29 +22,38 @@
       },
       {
         "containerID": 3,
-        "containerName": "names",
+        "containerName": "sleep",
         "xPosition": 12,
-        "yPosition": 76,
-        "width": 170,
-        "height": 208,
+        "yPosition": 64,
+        "width": 328,
+        "height": 28,
         "content": ""
       },
       {
         "containerID": 4,
-        "containerName": "cpu",
-        "xPosition": 188,
-        "yPosition": 76,
-        "width": 76,
-        "height": 208,
+        "containerName": "times",
+        "xPosition": 12,
+        "yPosition": 100,
+        "width": 84,
+        "height": 140,
         "content": ""
       },
       {
         "containerID": 5,
-        "containerName": "mem",
-        "xPosition": 268,
-        "yPosition": 76,
-        "width": 76,
-        "height": 208,
+        "containerName": "events",
+        "xPosition": 100,
+        "yPosition": 100,
+        "width": 240,
+        "height": 140,
+        "content": ""
+      },
+      {
+        "containerID": 6,
+        "containerName": "lab",
+        "xPosition": 12,
+        "yPosition": 244,
+        "width": 328,
+        "height": 28,
         "content": ""
       }
     ],
@@ -64,7 +73,7 @@
       },
       {
         "containerID": 2,
-        "containerName": "alerts",
+        "containerName": "weather",
         "xPosition": 16,
         "yPosition": 36,
         "width": 544,
@@ -73,47 +82,47 @@
       },
       {
         "containerID": 3,
-        "containerName": "names",
+        "containerName": "sleep",
         "xPosition": 16,
-        "yPosition": 76,
-        "width": 176,
-        "height": 208,
+        "yPosition": 64,
+        "width": 544,
+        "height": 28,
         "content": ""
       },
       {
         "containerID": 4,
-        "containerName": "cpu",
-        "xPosition": 196,
-        "yPosition": 76,
-        "width": 72,
-        "height": 208,
+        "containerName": "times",
+        "xPosition": 16,
+        "yPosition": 100,
+        "width": 84,
+        "height": 140,
         "content": ""
       },
       {
         "containerID": 5,
-        "containerName": "mem",
-        "xPosition": 272,
-        "yPosition": 76,
-        "width": 72,
-        "height": 208,
+        "containerName": "eventsLong",
+        "xPosition": 104,
+        "yPosition": 100,
+        "width": 356,
+        "height": 140,
         "content": ""
       },
       {
         "containerID": 6,
-        "containerName": "disk",
-        "xPosition": 348,
-        "yPosition": 76,
-        "width": 72,
-        "height": 208,
+        "containerName": "ends",
+        "xPosition": 464,
+        "yPosition": 100,
+        "width": 96,
+        "height": 140,
         "content": ""
       },
       {
         "containerID": 7,
-        "containerName": "top",
-        "xPosition": 424,
-        "yPosition": 76,
-        "width": 148,
-        "height": 208,
+        "containerName": "lab",
+        "xPosition": 16,
+        "yPosition": 244,
+        "width": 544,
+        "height": 28,
         "content": ""
       }
     ],

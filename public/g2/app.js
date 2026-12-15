@@ -1,8 +1,12 @@
-// Even Realities G2 plugin: shows homelab dashboard pages on the glasses.
+// Even Realities G2 plugin: shows the dashboard's daily brief and homelab pages
+// on the glasses.
 //
 // Runs inside the Even app's WebView on the phone. The phone fetches
-// /api/g2/pages from the dashboard and pushes each page to the glasses as a
-// title, a subtitle and a four-column table (see LAYOUT).
+// /api/g2/brief (today: weather, sleep, agenda, in the phone's own day and time
+// zone) and /api/g2/pages (homelab machines and alerts) from the dashboard, and
+// pushes each page to the glasses as a title, a subtitle and a four-column
+// table (see LAYOUT). Brief pages come first. Either source can fail on its own:
+// its last pages stay, marked STALE.
 //
 // Glasses controls (temple touchpad or ring):
 //   swipe forward / back  next / previous page
@@ -40,9 +44,12 @@ const LAYOUT = [
 ].map((c, i) => ({ ...c, id: i + 1, name: `hl-${c.key}` }));
 
 let bridge = null;
-let data = null;       // last /api/g2/pages response
+// Last good response per source, and its latest error (null when the last fetch worked).
+const sources = {
+  brief: { pages: null, at: null, error: null },   // /api/g2/brief
+  lab: { pages: null, at: null, error: null },     // /api/g2/pages; `at` is the last poll
+};
 let pageIndex = 0;
-let lastError = null;
 let shown = {};        // container key -> text last sent to the glasses
 let timer = null;
 let pushChain = Promise.resolve();
@@ -58,21 +65,39 @@ function ago(iso) {
   return `${Math.round(s / 60)}m ago`;
 }
 
+const clock = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+function localDay(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+// Every page in order, each tagged with the source it came from.
+function allPages() {
+  return ['brief', 'lab'].flatMap((src) => (sources[src].pages ?? []).map((page) => ({ ...page, src })));
+}
+
 // The current page as { containerKey: text }. Empty text is sent as a space,
 // which is how a text container is cleared.
 function compose() {
-  const out = { title: 'Homelab', meta: '', sub: '', col0: '', col1: '', col2: '', col3: '' };
-  if (!data) {
-    out.sub = lastError ? `cannot reach dashboard: ${lastError}` : 'loading...';
+  const out = { title: 'Today', meta: '', sub: '', col0: '', col1: '', col2: '', col3: '' };
+  const pages = allPages();
+  if (!pages.length) {
+    const err = sources.brief.error ?? sources.lab.error;
+    out.sub = err ? `cannot reach dashboard: ${err}` : 'loading...';
   } else {
-    pageIndex = Math.min(pageIndex, data.pages.length - 1);
-    const page = data.pages[pageIndex];
+    pageIndex = Math.min(pageIndex, pages.length - 1);
+    const page = pages[pageIndex];
+    const src = sources[page.src];
     out.title = page.title;
-    out.meta = `${pageIndex + 1}/${data.pages.length}  ${lastError ? 'STALE' : ago(data.lastPoll)}`;
+    out.meta = `${pageIndex + 1}/${pages.length}  ${src.error ? 'STALE' : page.src === 'brief' ? clock() : ago(src.at)}`;
     out.sub = page.subtitle ?? '';
-    page.columns.forEach((header, i) => {
-      out[`col${i}`] = [header, ...page.rows.map((r) => r[i] ?? '')].join('\n');
-    });
+    // A page with no column headers is a table without a header line.
+    const n = page.columns.length || Math.max(0, ...page.rows.map((r) => r.length));
+    for (let i = 0; i < Math.min(n, 4); i++) {
+      const head = page.columns.length ? [page.columns[i] ?? ''] : [];
+      out[`col${i}`] = [...head, ...page.rows.map((r) => r[i] ?? '')].join('\n');
+    }
   }
   for (const k of Object.keys(out)) out[k] = out[k] || ' ';
   return out;
@@ -115,16 +140,27 @@ function render() {
   }
 }
 
-async function refresh() {
+async function load(src, url, read) {
+  const s = sources[src];
   try {
-    const res = await fetch(`${API_BASE}/api/g2/pages`, { cache: 'no-store' });
+    const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    data = await res.json();
-    lastError = null;
+    Object.assign(s, read(await res.json()), { error: null });
   } catch (err) {
-    lastError = err.message;
+    if (s.error !== err.message) log(`${src} fetch failed: ${err.message}`);
+    s.error = err.message;
   }
-  $('status').textContent = lastError ? `error: ${lastError}` : `updated ${new Date().toLocaleTimeString()}`;
+}
+
+async function refresh() {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  await Promise.all([
+    load('brief', `${API_BASE}/api/g2/brief?day=${localDay()}&tz=${encodeURIComponent(tz)}`,
+      (d) => ({ pages: d.pages, at: d.generatedAt })),
+    load('lab', `${API_BASE}/api/g2/pages`, (d) => ({ pages: d.pages, at: d.lastPoll })),
+  ]);
+  const errs = ['brief', 'lab'].filter((k) => sources[k].error).map((k) => `${k}: ${sources[k].error}`);
+  $('status').textContent = errs.length ? `error: ${errs.join('; ')}` : `updated ${new Date().toLocaleTimeString()}`;
   render();
 }
 
@@ -138,8 +174,8 @@ function stopTimer() {
 }
 
 function step(delta) {
-  if (!data) return;
-  const n = data.pages.length;
+  const n = allPages().length;
+  if (!n) return;
   pageIndex = (pageIndex + delta + n) % n;
   render();
 }
@@ -176,6 +212,8 @@ async function main() {
   refresh();
   startTimer();
 
+  // The origin to list in g2.briefCorsOrigin for an installed (.ehpk) build.
+  log(`origin: ${location.origin}`);
   log('app.js started; waiting for Even app bridge...');
   bridge = await waitForEvenAppBridge();
   log('bridge ready');
