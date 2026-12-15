@@ -7,7 +7,7 @@ const { SseBroker } = require('./lib/sse_broker.js');
 const { checkCommand, isValidUsername, DEFAULT_COMMAND_ALLOWLIST } = require('./lib/minecraft.js');
 const { CameraStream } = require('./lib/camera.js');
 const { buildG2Pages } = require('./lib/g2_pages.js');
-const { buildG2Widget, widgetManifest } = require('./lib/g2_widget.js');
+const { widgetManifest } = require('./lib/g2_widget.js');
 const { spawn } = require('node:child_process');
 const { OuraStore, registerOuraRoutes } = require('./lib/oura.js');
 const { FitnessStore, registerFitnessRoutes } = require('./lib/fitness.js');
@@ -550,13 +550,7 @@ app.get('/api/g2/pages', (_req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
   res.json(buildG2Pages(poller.getState(), mockActiveAlerts));
 });
-// Dashboard widget. The Even app fetches both itself (not from the WebView),
-// so no CORS. The manifest points at this server as the app reached it,
-// unless g2.publicUrl overrides that (e.g. behind a reverse proxy).
-app.get('/api/g2/widget', (_req, res) => {
-  res.set('Cache-Control', 'no-store');
-  res.json(buildG2Widget(poller.getState(), mockActiveAlerts));
-});
+// Dashboard widget manifest; /api/g2/widget and /api/g2/brief come with the shell below.
 app.get('/g2/widget/manifest.json', (req, res) => {
   const base = (null || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
   res.set('Cache-Control', 'no-cache');
@@ -836,6 +830,7 @@ const devModules = [
   makeInstance(M.monitoring, {
     nav: [{ href: '/monitoring', label: 'machines' }],
     glance: () => M.monitoring.monitoringGlance(poller.getState(), mockActiveAlerts),
+    brief: () => M.monitoring.monitoringBrief(poller.getState(), mockActiveAlerts),
   }),
   makeInstance(M.minecraft, {
     nav: devConfig.servers.map((s) => ({ href: `/plan/${s.id}`, label: s.label })),
@@ -846,7 +841,7 @@ const devModules = [
     }))),
   }),
 ];
-mountShell(app, devModules);
+mountShell(app, devModules, { g2: { briefCorsOrigin: '*' } }); // mock data: open CORS for .ehpk testing
 
 app.use(express.static(path.join(__dirname, 'public')));
 

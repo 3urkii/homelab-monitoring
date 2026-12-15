@@ -292,8 +292,14 @@ module.exports = {
   // Dev-mode sideloading needs nothing here. Only a packaged .ehpk loads from
   // outside this origin, so only it needs CORS on /api/g2/pages (read-only
   // status). '*' also lets any web page your browser opens read that status.
+  // The plugin's first pages are the daily brief (calendar, weather, sleep) from
+  // /api/g2/brief. That is personal data, so it has its own setting and no '*'
+  // advice: list the origin the installed plugin runs at (the plugin's
+  // diagnostics log it as "origin: ..."). Unset, the installed plugin shows
+  // only the homelab pages; dev-mode sideloading works either way.
   // g2: {
   //   corsOrigin: "*",
+  //   briefCorsOrigin: ["<the plugin's origin>"],
   //   // The dashboard widget's data URL is normally this server as the Even app
   //   // reached it. Set this if that address differs (e.g. a reverse proxy):
   //   publicUrl: "https://dashboard.example.lan",

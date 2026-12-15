@@ -405,13 +405,18 @@ page.
 
 ## G2 glasses (Even Realities plugin)
 
-`public/g2/` is an [Even Hub](https://hub.evenrealities.com/) plugin that puts the dashboard on Even Realities G2 glasses. The plugin runs in the Even app on your phone, fetches `/api/g2/pages` from this server, and shows one text page at a time on the glasses:
+`public/g2/` is an [Even Hub](https://hub.evenrealities.com/) plugin that puts the dashboard on Even Realities G2 glasses. The plugin runs in the Even app on your phone, fetches `/api/g2/brief` and `/api/g2/pages` from this server, and shows one text page at a time on the glasses. First comes the Today page's daily brief, in the phone's own day and time zone:
 
-1. **Overview:** overall status, then CPU / memory / disk per machine and the number of firing alerts.
-2. **Alerts:** shown only while some are firing; oldest first, with how long each has been firing.
-3. **One page per machine:** host stats, uptime and load, network, then running guests by CPU (TrueNAS: pools with health). Long guest lists continue on the next page.
+1. **Today:** date, the same summary sentence as the Today page, the weather (now, high/low, next rain), and last night's sleep (time asleep, HRV against the 7-night median, RHR, efficiency, bed to wake). A night that isn't last night shows only its date.
+2. **Agenda:** all-day events, then what's on now or still to come, with start, end, and "now" / "in 20m" for the next one, plus tomorrow's first event. Past events are counted in the subtitle, not listed. A calendar that isn't updating is named in the subtitle.
 
-On the glasses: **swipe** to change page, **tap** to refresh, **double tap** to close. It refreshes every 15 s on its own. The phone shows a mirror of the current page with the same controls.
+Then the homelab pages:
+
+3. **Overview:** overall status, then CPU / memory / disk per machine and the number of firing alerts.
+4. **Alerts:** shown only while some are firing; oldest first, with how long each has been firing.
+5. **One page per machine:** host stats, uptime and load, network, then running guests by CPU (TrueNAS: pools with health). Long guest lists continue on the next page.
+
+On the glasses: **swipe** to change page, **tap** to refresh, **double tap** to close. It refreshes every 15 s on its own. If one of the two sources fails, its last pages stay up, marked STALE. Personal modules keep their access lists (`cfAccessEmails`), as on the Today page. The phone shows a mirror of the current page with the same controls.
 
 **Try it (dev mode, nothing to build).** The dashboard serves the plugin itself at `http://<this-host>:3000/g2/`. Your phone must be on the same network. On any machine with Node:
 
@@ -421,12 +426,12 @@ npx @evenrealities/evenhub-cli qr --url http://<this-host>:3000/g2/
 
 Scan the QR code from the Even app's developer mode. Run `npm install` first so the server can serve the SDK at `/g2/even_hub_sdk.js`. With `npm run dev` the plugin shows mock data.
 
-**Dashboard widget.** The plugin also provides a widget for the glasses Dashboard (Even app 2.5.0+). The **Card** view shows overall status, the oldest firing alert, and CPU / memory per machine. The **Expanded** view adds disk use and the busiest guest (on TrueNAS: the least healthy or fullest pool). The Even app fetches `/api/g2/widget` itself every 60 s while the widget is on the Dashboard. The widget definition is `public/g2/widget/layout.json`, and `/g2/widget/manifest.json` is generated per request so that it points at this server. If the Even app reaches the dashboard at a different address than its data should come from (e.g. behind a reverse proxy), set `g2.publicUrl`. To preview it, open **Even Hub → profile → Developer hub → Widget preview** and scan the same QR code (`http://<this-host>:3000/g2/`, keep the trailing slash). Check both views, then use **Add to Dashboard**.
+**Dashboard widget.** The plugin also provides a widget for the glasses Dashboard (Even app 2.5.0+). It shows today's meetings and a small homelab badge; weather is left to the stock Dashboard. **Card** view: a greeting (good morning / afternoon / evening, or `2 alerts firing` while alerts fire), a rounded badge with machines up out of all (`Homelab 3/3`), and a framed list: one line on what's on now or next, then up to 6 rows of all-day, ongoing (`now`) and upcoming meetings, then tomorrow's first. **Expanded** view: the same, with longer titles and end times. The frame and badge are text-container borders. The Even app sends no time zone, so the widget uses the server's. The Even app fetches `/api/g2/widget` itself every 60 s while the widget is on the Dashboard. The widget definition is `public/g2/widget/layout.json`, and `/g2/widget/manifest.json` is generated per request so that it points at this server. If the Even app reaches the dashboard at a different address than its data should come from (e.g. behind a reverse proxy), set `g2.publicUrl`. To preview it, open **Even Hub → profile → Developer hub → Widget preview** and scan the same QR code (`http://<this-host>:3000/g2/`, keep the trailing slash). Check both views, then use **Add to Dashboard**.
 
 **Permanent install (`.ehpk`).** Dev mode replaces the glasses' normal functions with the test plugin. For everyday use, install a packaged build:
 
 1. **HTTPS address.** The packager only accepts an `https://` widget data URL. Your phone makes all requests (nothing comes from Even's servers), so a LAN-only domain with a real certificate, or Tailscale, is enough. The dashboard does not need to be public.
-2. **`config.js`.** Add `g2: { corsOrigin: "*", publicUrl: "https://<your-domain>" }` and restart. The installed plugin is not served from this origin, so it needs CORS. That also makes `/api/g2/pages` (read-only status) readable by any web page your browsers open.
+2. **`config.js`.** Add `g2: { corsOrigin: "*", publicUrl: "https://<your-domain>" }` and restart. The installed plugin is not served from this origin, so it needs CORS. That also makes `/api/g2/pages` (read-only status) readable by any web page your browsers open. The brief (`/api/g2/brief`: calendar and sleep) has its own setting, `briefCorsOrigin`, which takes exact origins only. After installing, open the plugin on the phone: its diagnostics log `origin: ...`. Add that, e.g. `briefCorsOrigin: ["<that origin>"]`, and restart. Until then the installed plugin shows only the homelab pages.
 3. **Package ID.** Set `package_id` in `tools/g2-plugin/app.template.json` to a unique reverse-domain ID. It can't be changed once uploaded.
 4. **Build.** Run `tools/g2-plugin/build.sh https://<your-domain>`. It writes `tools/g2-plugin/homelab-g2.ehpk` with that URL built in and allowed.
 5. **Upload.** In the Even Hub developer portal, upload it under **Builds**. Alternatively, run `evenhub login`, then `evenhub create homelab-g2.ehpk --name Homelab` the first time and `evenhub upload homelab-g2.ehpk -m "..."` after that.
@@ -437,7 +442,7 @@ Scan the QR code from the Even app's developer mode. Run `npm install` first so 
 
 **Versions.** Every build gets a new version, because Even Hub refuses one it already has. `build.sh` raises the patch number of the last build, which it records in `tools/g2-plugin/last-version` (git-ignored). To jump a major or minor version, edit `version` in the template, e.g. to `0.2.0`; the next build is then `0.2.1`. To set one build's version exactly, run `VERSION=1.0.0 tools/g2-plugin/build.sh ...`.
 
-Changes to what the pages and widget *show* (`lib/g2_pages.js`, `lib/g2_widget.js`) need no new build: the installed app fetches them from this server, so restarting the dashboard is enough.
+Changes to what the pages and widget *show* (`lib/g2_brief.js`, `lib/g2_pages.js`, `lib/g2_widget.js`) need no new build: the installed app fetches them from this server, so restarting the dashboard is enough. Changes to `public/g2/app.js` or the widget's fields and layout (`FIELDS`, `layout.json`) do need a new build.
 
 ## Fitness log (training and nutrition)
 

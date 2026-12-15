@@ -1,73 +1,91 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { buildG2Widget, widgetManifest, FIELDS, MAX_ROWS } = require('../lib/g2_widget.js');
+const { buildG2Widget, widgetManifest, FIELDS, AGENDA_ROWS, SUMMARY_MAX, EVENT_MAX, EVENT_LONG_MAX } = require('../lib/g2_widget.js');
 const layout = require(path.join(__dirname, '..', 'public', 'g2', 'widget', 'layout.json'));
 
-const GiB = 1024 ** 3;
 const bytes = (s) => Buffer.byteLength(s, 'utf8');
+const Z = 'UTC';
+const at = (iso) => Date.parse(iso);
+const ev = (title, s, e) => ({ title, start: at(`2026-12-15T${s}:00Z`), end: at(`2026-12-15T${e}:00Z`), location: null });
+const NOW = at('2026-12-15T09:40:00Z');
 
-function mkState() {
+function mkModules() {
   return {
-    globalStatus: 'degraded',
-    machines: {
-      pve1: {
-        type: 'proxmox', label: 'proxmox-internal', status: 'up',
-        host: { cpuPct: 12.4, memUsed: 8 * GiB, memTotal: 32 * GiB, diskUsed: 50, diskTotal: 100 },
-        guests: [
-          { name: 'plex-lxc', status: 'running', cpuPct: 17 },
-          { name: 'idle-vm', status: 'stopped', cpuPct: 99 },
-          { name: 'pihole', status: 'running', cpuPct: 1 },
-        ],
-      },
-      nas: {
-        type: 'truenas', label: 'nas', status: 'up',
-        host: { cpuPct: 3, memUsed: 1, memTotal: 4, diskUsed: 0, diskTotal: 0 },
-        guests: [
-          { name: 'tank', health: 'ONLINE', diskUsed: 40, diskTotal: 100 },
-          { name: 'backup', health: 'ONLINE', diskUsed: 80, diskTotal: 100 },
-        ],
-      },
-      pve2: { type: 'proxmox', label: 'proxmox-dmz', status: 'down', host: null, guests: [] },
+    weather: { temp: 7, hi: 9, lo: 3, label: 'light rain', unit: 'C', rain: { fromHour: 15, pct: 70 }, hours: [{ h: 9, pct: 10 }], stale: false },
+    oura: { night: { ymd: '2026-12-15', startUnix: at('2026-12-14T23:40:00Z') / 1000, endUnix: at('2026-12-15T07:05:00Z') / 1000, asleepMin: 432, efficiency: 88, hrv: 45.4, rhr: 52 }, fresh: true, hrvDelta: 4 },
+    calendar: {
+      allDay: [{ title: 'Birthday' }],
+      events: [ev('Gym', '08:00', '09:00'), ev('Standup', '09:30', '09:45'), ev('Design review with the whole team', '14:00', '15:00')],
+      tomorrow: { title: 'Dentist', start: at('2026-12-16T09:00:00Z'), end: at('2026-12-16T10:00:00Z'), allDay: false },
+      failed: [],
     },
+    monitoring: { status: 'up', up: 4, total: 4, alerts: 0, lastPoll: null },
   };
 }
 
-test('widget data: aligned columns with a header row', () => {
-  const w = buildG2Widget(mkState(), []);
+test('widget: meetings and a lab badge, nothing else', () => {
+  const w = buildG2Widget(mkModules(), { now: NOW, zone: Z });
   assert.deepEqual(Object.keys(w).sort(), [...FIELDS].sort());
-  assert.equal(w.title, 'Homelab  DEGRADED  2/3');
-  assert.equal(w.alerts, 'no alerts');
-  assert.equal(w.names, 'MACHINE\nproxmox-inter~\nnas\nproxmox-dmz');
-  assert.equal(w.cpu, 'CPU\n12%\n3%\nDOWN');
-  assert.equal(w.mem, 'MEM\n25%\n25%\n');
-  assert.equal(w.disk, 'DISK\n50%\n--\n');
-  // busiest running guest (stopped ones ignored); fullest pool on TrueNAS
-  assert.equal(w.top, 'BUSIEST\nplex-lxc 17%\nbackup 80%\n');
+  assert.equal(w.title, 'Good morning');
+  assert.equal(w.lab, 'Homelab 4/4');
+  assert.equal(w.summary, 'On now till 09:45, 1 more');
+  // past events left out, the ongoing one as "now", tomorrow's first at the end
+  assert.equal(w.times, 'all day\nnow\n14:00\ntmrw');
+  assert.equal(w.events, 'Birthday\nStandup\nDesign review with~\n09:00 Dentist');
+  assert.equal(w.eventsLong.split('\n')[2], 'Design review with the whole~');
+  assert.equal(w.ends, '\nto 09:45\nto 15:00\n');
+  // no weather or sleep on the widget
+  assert.ok(!/rain|HRV|\dC\b/i.test(Object.values(w).join('\n')));
+  for (const f of ['events', 'eventsLong', 'ends']) assert.equal(w[f].split('\n').length, w.times.split('\n').length, f);
+  assert.ok(w.summary.length <= SUMMARY_MAX);
+  for (const t of w.events.split('\n')) assert.ok(t.length <= EVENT_MAX, t);
+  for (const t of w.eventsLong.split('\n')) assert.ok(t.length <= EVENT_LONG_MAX, t);
 });
 
-test('an unhealthy pool beats a fuller healthy one', () => {
-  const state = mkState();
-  state.machines.nas.guests[0].health = 'DEGRADED';
-  assert.equal(buildG2Widget(state, []).top.split('\n')[2], 'tank DEGRADED');
+test('widget: greeting follows the hour in the zone', () => {
+  const g = (iso) => buildG2Widget({}, { now: at(iso), zone: Z }).title;
+  assert.equal(g('2026-12-15T13:00:00Z'), 'Good afternoon');
+  assert.equal(g('2026-12-15T19:00:00Z'), 'Good evening');
+  assert.equal(buildG2Widget({}, { now: NOW, zone: 'America/New_York' }).title, 'Up late');
 });
 
-test('alerts line shows the oldest alert and how many more', () => {
-  const w = buildG2Widget(mkState(), [
-    { machine: 'pve1', guest: 'plex-lxc', metric: 'cpu', value: 97.4, since: 2000 },
-    { machine: 'pve2', guest: null, metric: 'reachability', value: null, since: 1000 },
-  ]);
-  assert.equal(w.alerts, 'ALERT: proxmox-dmz down (+1 more)');
+test('widget: summary says what is next, or that the day is done', () => {
+  const m = mkModules();
+  assert.equal(buildG2Widget(m, { now: at('2026-12-15T07:00:00Z'), zone: Z }).summary, '3 left, next in 1h');
+  assert.equal(buildG2Widget(m, { now: at('2026-12-15T16:00:00Z'), zone: Z }).summary, 'No more meetings today');
+  m.calendar.events = [];
+  assert.equal(buildG2Widget(m, { now: NOW, zone: Z }).summary, 'No meetings today');
 });
 
-test('many machines: capped rows with a "+N more" line', () => {
-  const state = { globalStatus: 'up', machines: {} };
-  for (let i = 0; i < 9; i++) state.machines[`m${i}`] = { type: 'node_exporter', status: 'up', host: { cpuPct: i }, guests: [] };
-  const w = buildG2Widget(state, []);
-  const names = w.names.split('\n');
-  assert.equal(names.length, MAX_ROWS + 1); // header + rows, all within the 7-line table
-  assert.equal(names.at(-1), '+4 more');
+test('widget: a busy day is capped with "+N more"', () => {
+  const m = mkModules();
+  m.calendar.events = Array.from({ length: 8 }, (_, i) => ev(`Call ${i}`, `1${i}:00`, `1${i}:30`));
+  const w = buildG2Widget(m, { now: NOW, zone: Z });
+  assert.equal(w.summary, '8 left, next in 20m');
+  const titles = w.events.split('\n');
+  assert.equal(titles.length, AGENDA_ROWS);
+  assert.equal(titles.at(-1), '+4 more today');
   for (const f of FIELDS) assert.ok(bytes(w[f]) <= 512, `${f} exceeds the 512-byte refresh budget`);
+});
+
+test('widget: problems never read as a good day', () => {
+  const m = mkModules();
+  m.calendar = { allDay: [], events: [], tomorrow: null, failed: ['work'] };
+  m.monitoring = { status: 'degraded', up: 3, total: 4, alerts: 2 };
+  const w = buildG2Widget(m, { now: NOW, zone: Z });
+  assert.equal(w.summary, 'work not updating');
+  assert.equal(w.lab, 'Homelab 3/4');
+  assert.equal(w.title, '2 alerts firing');
+  assert.equal(buildG2Widget({ monitoring: { up: 4, total: 4, alerts: 1 } }, { now: NOW, zone: Z }).title, '1 alert firing');
+  assert.equal(buildG2Widget({ monitoring: { error: 'x' } }, { now: NOW, zone: Z }).lab, 'Homelab ?');
+});
+
+test('widget: modules that failed or are hidden', () => {
+  const w = buildG2Widget({ calendar: { error: 'x' } }, { now: NOW, zone: Z });
+  assert.equal(w.summary, 'Calendar unavailable');
+  assert.equal(w.events, '');
+  assert.equal(w.lab, '');
 });
 
 test('manifest: endpoint, interval and bindings for every layout container', () => {
@@ -99,5 +117,10 @@ test('layout: both views valid and within their canvas', () => {
     for (const c of v.textObject) {
       assert.ok(c.xPosition + c.width <= width && c.yPosition + c.height <= 288, `${view}/${c.containerName} out of bounds`);
     }
+    // Even Hub refuses an upload unless zOrderIndex is set on all containers or on none,
+    const z = v.textObject.filter((c) => c.zOrderIndex != null).length;
+    assert.ok(z === 0 || z === v.textObject.length, `${view}: zOrderIndex on ${z} of ${v.textObject.length} containers`);
+    // ...and each one different on the same page.
+    assert.equal(new Set(v.textObject.map((c) => c.zOrderIndex)).size, z || 1, `${view}: duplicate zOrderIndex`);
   }
 });
