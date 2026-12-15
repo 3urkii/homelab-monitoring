@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-style="calm">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#282a36">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
 <script>(function(){try{var t=localStorage.getItem('homelab.theme');if(!t||t==='auto'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dracula':'catppuccin-latte';}if(t&&t!=='dracula')document.documentElement.setAttribute('data-theme',t);}catch(e){}}());</script>
 <link rel="stylesheet" href="/theme.css">
 <style>
@@ -20,7 +20,7 @@ html, body { height: 100%; }
 body {
   background: var(--bg);
   color: var(--fg);
-  font-family: Rajdhani, "JetBrains Mono", monospace;
+  font-family: var(--font-display);
   display: flex; flex-direction: column;
   min-height: 100vh;
 }
@@ -48,12 +48,12 @@ main {
   padding: 2rem 0;
   text-align: center;
   color: var(--comment);
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-ui);
   font-size: 0.85rem;
   display: flex; flex-direction: column; gap: 0.75rem;
 }
 .empty-state .heading {
-  font-family: Rajdhani, monospace;
+  font-family: var(--font-display);
   font-size: 1.4rem; font-weight: 500;
   color: var(--fg);
   letter-spacing: 0.01em;
@@ -71,7 +71,7 @@ main {
   border-radius: 4px;
   padding: 0.55rem 0.85rem;
   color: var(--fg);
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-ui);
   font-size: 0.78rem;
   cursor: pointer;
   transition: border-color 160ms var(--ease-out), color 160ms var(--ease-out);
@@ -91,7 +91,7 @@ main {
   to   { opacity: 1; transform: translateY(0); }
 }
 .msg-meta {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-ui);
   font-size: 0.65rem; text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--comment);
@@ -129,7 +129,7 @@ main {
 }
 .msg-tag {
   display: inline-block;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-ui);
   font-size: 0.6rem;
   text-transform: uppercase; letter-spacing: 0.1em;
   margin-left: 0.5ch;
@@ -171,7 +171,7 @@ main {
   border-color: var(--cyan);
 }
 .composer .prompt {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-ui);
   color: var(--green);
   padding: 0.55rem 0;
   font-size: 0.95rem;
@@ -183,7 +183,7 @@ main {
   border: 0;
   resize: none;
   color: var(--fg);
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-ui);
   font-size: 0.95rem;
   line-height: 1.4;
   padding: 0.55rem 0;
@@ -197,7 +197,7 @@ main {
   border: 1px solid rgba(var(--cyan-rgb), 0.35);
   border-radius: 4px;
   padding: 0.45rem 0.85rem;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-ui);
   font-size: 0.78rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -216,7 +216,7 @@ main {
 .composer-foot {
   display: flex; justify-content: space-between; align-items: center;
   margin-top: 0.4rem;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-ui);
   font-size: 0.65rem;
   color: var(--comment);
   letter-spacing: 0.04em;
@@ -229,10 +229,10 @@ main {
   text-transform: uppercase; letter-spacing: 0.08em;
 }
 .composer-foot .reset:hover { color: var(--pink); }
-.composer-foot .conv-id { font-family: "JetBrains Mono", monospace; }
+.composer-foot .conv-id { font-family: var(--font-ui); }
 
 .es-btn {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-ui);
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.1em;

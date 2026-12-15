@@ -54,6 +54,7 @@ test('lights: counts lights on and names active rooms', () => {
   assert.equal(g.status, 'active');
   assert.equal(text(g.lines[0]), '2 of 4 lights on');
   assert.equal(text(g.lines[1]), 'active: kitchen');
+  assert.deepEqual(g.hero, { value: '2', label: 'of 4 on' });
   assert.equal(M.lights.lightsGlance(null, false).status, 'down');
 });
 
@@ -84,8 +85,10 @@ test('fitness: today\'s food totals against the protein target, and sets', () =>
   assert.equal(g.status, 'active');
   assert.equal(text(g.lines[0]), '650 kcal · 33 / 112 g protein');
   assert.equal(text(g.lines[1]), '4 sets · push-up, squat +1');
+  assert.deepEqual(g.hero, { value: '650', label: 'kcal · 33 / 112 g protein' });
   const empty = M.fitness.fitnessGlance(log, '2026-12-16');
   assert.equal(empty.status, 'idle');
+  assert.equal(empty.hero, undefined);
 });
 
 test('oura: last night, and an old sync is flagged', () => {
@@ -96,6 +99,7 @@ test('oura: last night, and an old sync is flagged', () => {
   assert.equal(text(g.lines[0]), '7h 32m asleep · 91% efficient');
   assert.equal(text(g.lines[1]), 'hrv 48 ms · rhr 52');
   assert.equal(text(g.lines[2]), '8,421 steps today');
+  assert.deepEqual(g.hero, { value: '7h 32m', label: 'asleep' });
   g = M.oura.ouraGlance(nights, activity, '2026-12-18');
   assert.equal(g.status, 'degraded');
   assert.equal(g.foot, 'last night synced 2026-12-15');
@@ -111,11 +115,13 @@ test('weather, tv, network and camera cards', () => {
   assert.equal(text(w.lines[0]), '5° light rain · feels 1°');
   assert.equal(text(w.lines[1]), 'today 1° – 7° · 80% rain');
   assert.equal(w.action, 'weather');
+  assert.deepEqual(w.hero, { value: '5°', label: 'light rain' });
 
   const tv = M.tv.tvGlance({ connected: true, power: { on: true }, volume: { level: 0.25, muted: false }, shortcuts: [{ label: 'plex', active: true }] });
   assert.equal(tv.status, 'active');
   assert.equal(text(tv.lines[0]), 'on · plex');
   assert.equal(text(tv.lines[1]), 'volume 25');
+  assert.deepEqual(tv.hero, { value: 'on', label: 'plex' });
   assert.equal(M.tv.tvGlance({ connected: false }).status, 'down');
 
   const net = M.network.networkGlance({ url: 'https://unifi', label: 'unifi controller', gateway: '10.0.0.1' });

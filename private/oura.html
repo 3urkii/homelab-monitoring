@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-style="calm">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -13,7 +13,7 @@
 <meta name="theme-color" content="#282a36">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uplot@1.6.31/dist/uPlot.min.css">
 <script>(function(){try{var t=localStorage.getItem('homelab.theme');if(!t||t==='auto'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dracula':'catppuccin-latte';}if(t&&t!=='dracula')document.documentElement.setAttribute('data-theme',t);}catch(e){}}());</script>
 <link rel="stylesheet" href="/theme.css">
@@ -21,7 +21,7 @@
 body {
   background: var(--bg);
   color: var(--fg);
-  font-family: Rajdhani, "JetBrains Mono", monospace;
+  font-family: var(--font-display);
   min-height: 100vh;
   overflow-x: hidden;
 }
@@ -29,17 +29,17 @@ main {
   max-width: 1200px; margin: 0 auto;
   padding: 1.25rem 1.5rem; display: flex; flex-direction: column; gap: 1.5rem;
 }
-.mono { font-family: "JetBrains Mono", monospace; }
+.mono { font-family: var(--font-ui); }
 .section-title {
   font-size: 0.85rem; font-weight: 700; text-transform: uppercase;
   letter-spacing: 0.15em; color: var(--comment);
   display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
 }
 .section-title .accent { color: var(--pink); margin-right: 0.5ch; }
-.section-title .hint { font-family: "JetBrains Mono", monospace; font-size: 0.68rem; letter-spacing: 0; text-transform: none; font-weight: 400; }
+.section-title .hint { font-family: var(--font-ui); font-size: 0.68rem; letter-spacing: 0; text-transform: none; font-weight: 400; }
 
 .sync-chip {
-  font-family: "JetBrains Mono", monospace; font-size: 0.72rem; color: var(--comment);
+  font-family: var(--font-ui); font-size: 0.72rem; color: var(--comment);
   border: 1px solid var(--current-line); border-radius: 999px; padding: 0.2rem 0.7rem;
   display: inline-flex; align-items: center; gap: 0.5ch; white-space: nowrap;
 }
@@ -54,7 +54,7 @@ main {
   border-radius: 6px; width: 2rem; height: 2rem; font: inherit; font-size: 1rem; cursor: pointer;
 }
 .night-nav button:disabled { opacity: 0.35; cursor: default; }
-.night-nav .night-label { font-family: "JetBrains Mono", monospace; font-size: 0.9rem; color: var(--fg); min-width: 14ch; text-align: center; }
+.night-nav .night-label { font-family: var(--font-ui); font-size: 0.9rem; color: var(--fg); min-width: 14ch; text-align: center; }
 
 .cards { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .card {
@@ -62,9 +62,9 @@ main {
   padding: 0.8rem 0.95rem; display: flex; flex-direction: column; gap: 0.2rem;
 }
 .card .label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--comment); font-weight: 700; }
-.card .value { font-family: "JetBrains Mono", monospace; font-size: 1.35rem; color: var(--fg); }
+.card .value { font-family: var(--font-ui); font-size: 1.35rem; color: var(--fg); }
 .card .value small { font-size: 0.75rem; color: var(--comment); margin-left: 0.3ch; }
-.card .sub { font-family: "JetBrains Mono", monospace; font-size: 0.7rem; color: var(--comment); }
+.card .sub { font-family: var(--font-ui); font-size: 0.7rem; color: var(--comment); }
 
 .panel {
   background: var(--surface); border: 1px solid var(--current-line); border-radius: 8px;
@@ -74,31 +74,31 @@ main {
 
 .hypno { position: relative; width: 100%; height: 150px; }
 .hypno canvas { width: 100%; height: 100%; display: block; }
-.hypno-axis { display: flex; justify-content: space-between; padding-left: 44px; font-family: "JetBrains Mono", monospace; font-size: 0.68rem; color: var(--comment); }
+.hypno-axis { display: flex; justify-content: space-between; padding-left: 44px; font-family: var(--font-ui); font-size: 0.68rem; color: var(--comment); }
 .stage-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--current-line); }
 .stage-bar span { display: block; height: 100%; }
-.stage-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.4rem 1rem; font-family: "JetBrains Mono", monospace; font-size: 0.75rem; }
+.stage-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.4rem 1rem; font-family: var(--font-ui); font-size: 0.75rem; }
 .stage-legend .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 0.6ch; vertical-align: middle; }
 .stage-legend .k { color: var(--comment); }
 
-table.auto { width: 100%; border-collapse: collapse; font-family: "JetBrains Mono", monospace; font-size: 0.75rem; }
+table.auto { width: 100%; border-collapse: collapse; font-family: var(--font-ui); font-size: 0.75rem; }
 table.auto th, table.auto td { padding: 0.35rem 0.5rem; text-align: right; border-bottom: 1px solid var(--current-line); }
 table.auto th:first-child, table.auto td:first-child { text-align: left; }
 table.auto th { color: var(--comment); font-weight: 400; }
 
 .chart { width: 100%; min-height: 200px; }
-.chart-empty { font-family: "JetBrains Mono", monospace; font-size: 0.75rem; color: var(--comment); padding: 2rem 0; text-align: center; }
+.chart-empty { font-family: var(--font-ui); font-size: 0.75rem; color: var(--comment); padding: 2rem 0; text-align: center; }
 .range-tabs { display: inline-flex; gap: 0.3rem; }
 .range-tabs button {
   background: transparent; color: var(--comment); border: 1px solid var(--current-line); border-radius: 5px;
-  font-family: "JetBrains Mono", monospace; font-size: 0.7rem; padding: 0.15rem 0.55rem; cursor: pointer;
+  font-family: var(--font-ui); font-size: 0.7rem; padding: 0.15rem 0.55rem; cursor: pointer;
 }
 .range-tabs button[aria-pressed="true"] { color: var(--fg); border-color: var(--purple); background: var(--bg-alt); }
 
 .view-tabs { display: flex; gap: 0.4rem; border-bottom: 1px solid var(--current-line); }
 .view-tabs button {
   background: transparent; color: var(--comment); border: 0; border-bottom: 2px solid transparent;
-  font-family: Rajdhani, "JetBrains Mono", monospace; font-size: 0.95rem; font-weight: 700;
+  font-family: var(--font-display); font-size: 0.95rem; font-weight: 700;
   text-transform: uppercase; letter-spacing: 0.15em; padding: 0.4rem 0.9rem; margin-bottom: -1px; cursor: pointer;
 }
 .view-tabs button:hover { color: var(--fg); }
@@ -107,15 +107,15 @@ table.auto th { color: var(--comment); font-weight: 400; }
 .view[hidden] { display: none; }
 
 .notice {
-  font-family: "JetBrains Mono", monospace; font-size: 0.78rem; color: var(--comment);
+  font-family: var(--font-ui); font-size: 0.78rem; color: var(--comment);
   border: 1px dashed var(--current-line); border-radius: 8px; padding: 1rem; text-align: center;
 }
-.notes { font-family: "JetBrains Mono", monospace; font-size: 0.7rem; color: var(--comment); line-height: 1.6; }
+.notes { font-family: var(--font-ui); font-size: 0.7rem; color: var(--comment); line-height: 1.6; }
 
 /* uPlot Dracula */
 .u-wrap { background: transparent !important; }
 .u-axis { color: var(--comment) !important; }
-.u-legend { color: var(--comment) !important; font-family: "JetBrains Mono", monospace !important; font-size: 0.72rem !important; }
+.u-legend { color: var(--comment) !important; font-family: var(--font-ui) !important; font-size: 0.72rem !important; }
 .u-legend .u-value { color: var(--fg) !important; }
 .u-legend .u-marker { width: 10px !important; height: 10px !important; }
 .u-select { background: rgba(var(--purple-rgb), 0.18) !important; box-shadow: inset 0 0 0 1px var(--purple); } /* a border would show the empty 0x0 box as a dot */
@@ -123,7 +123,7 @@ table.auto th { color: var(--comment); font-weight: 400; }
 
 footer {
   margin-top: 2rem; padding: 1.2rem 2rem; border-top: 1px solid var(--current-line); background: var(--bg-alt);
-  text-align: center; font-family: "JetBrains Mono", monospace; font-size: 0.72rem; color: var(--comment);
+  text-align: center; font-family: var(--font-ui); font-size: 0.72rem; color: var(--comment);
 }
 footer .prompt { color: var(--green); margin-right: 0.5ch; }
 

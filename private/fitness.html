@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-style="calm">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -12,19 +12,19 @@
 <meta name="theme-color" content="#282a36">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
 <script>(function(){try{var t=localStorage.getItem('homelab.theme');if(!t||t==='auto'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dracula':'catppuccin-latte';}if(t&&t!=='dracula')document.documentElement.setAttribute('data-theme',t);}catch(e){}}());</script>
 <link rel="stylesheet" href="/theme.css">
 <style>
-body { background: var(--bg); color: var(--fg); font-family: Rajdhani, "JetBrains Mono", monospace; min-height: 100vh; overflow-x: hidden; font-size: 17px; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-display); min-height: 100vh; overflow-x: hidden; font-size: 17px; }
 * { min-width: 0; }
 main { max-width: 1200px; margin: 0 auto; padding: 1.25rem max(1rem, env(safe-area-inset-left)) 4rem max(1rem, env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 1.5rem; }
-.mono { font-family: "JetBrains Mono", monospace; }
+.mono { font-family: var(--font-ui); }
 .section-title { font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.15em; color: var(--comment); display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .section-title .accent { color: var(--pink); margin-right: 0.5ch; }
 .section-title .grow { margin-right: auto; }
 
-.sync-chip { font-family: "JetBrains Mono", monospace; font-size: 0.72rem; color: var(--comment); border: 1px solid var(--current-line); border-radius: 999px; padding: 0.2rem 0.7rem; display: inline-flex; align-items: center; gap: 0.5ch; white-space: nowrap; }
+.sync-chip { font-family: var(--font-ui); font-size: 0.72rem; color: var(--comment); border: 1px solid var(--current-line); border-radius: 999px; padding: 0.2rem 0.7rem; display: inline-flex; align-items: center; gap: 0.5ch; white-space: nowrap; }
 .sync-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--comment); }
 .sync-chip[data-state="fresh"] .dot { background: var(--green); }
 .sync-chip[data-state="stale"] .dot { background: var(--yellow); }
@@ -52,7 +52,7 @@ button.pri, .btn.pri { background: var(--pink); border-color: var(--pink); color
 button.ghost { background: transparent; border-color: transparent; color: var(--comment); padding: 0 0.6rem; }
 button.ghost:hover { color: var(--red); }
 button:disabled { opacity: 0.4; cursor: default; }
-input, select { min-height: 44px; padding: 0 0.7rem; border-radius: 6px; border: 1px solid var(--current-line); background: var(--bg); width: 100%; font-family: "JetBrains Mono", monospace; }
+input, select { min-height: 44px; padding: 0 0.7rem; border-radius: 6px; border: 1px solid var(--current-line); background: var(--bg); width: 100%; font-family: var(--font-ui); }
 input[type=file] { padding: 0.6rem; }
 :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 label { display: grid; gap: 0.25rem; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--comment); }
@@ -69,30 +69,30 @@ label { display: grid; gap: 0.25rem; font-size: 0.78rem; font-weight: 700; text-
 .ex { border-top: 1px solid var(--current-line); padding-top: 0.6rem; }
 .ex:first-child { border-top: 0; padding-top: 0; }
 .ex h3 { font-size: 1.15rem; display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
-.ex h3 span { font-family: "JetBrains Mono", monospace; font-size: 0.75rem; color: var(--comment); font-weight: 400; }
+.ex h3 span { font-family: var(--font-ui); font-size: 0.75rem; color: var(--comment); font-weight: 400; }
 .row { display: flex; align-items: center; gap: 0.7rem; border-bottom: 1px dashed var(--current-line); padding: 0.15rem 0; }
-.row .v { font-family: "JetBrains Mono", monospace; font-size: 1.2rem; font-weight: 700; color: var(--pink); min-width: 4.5ch; }
+.row .v { font-family: var(--font-ui); font-size: 1.2rem; font-weight: 700; color: var(--pink); min-width: 4.5ch; }
 .row .d { flex: 1; color: var(--comment); font-size: 0.95rem; line-height: 1.25; }
-.row .d small { display: block; font-family: "JetBrains Mono", monospace; font-size: 0.72rem; }
-.row .k { font-family: "JetBrains Mono", monospace; font-size: 0.85rem; white-space: nowrap; }
-.notice { font-family: "JetBrains Mono", monospace; font-size: 0.78rem; color: var(--comment); border: 1px dashed var(--current-line); border-radius: 8px; padding: 1rem; text-align: center; line-height: 1.6; }
-.notes { font-family: "JetBrains Mono", monospace; font-size: 0.72rem; color: var(--comment); line-height: 1.6; max-width: 80ch; }
+.row .d small { display: block; font-family: var(--font-ui); font-size: 0.72rem; }
+.row .k { font-family: var(--font-ui); font-size: 0.85rem; white-space: nowrap; }
+.notice { font-family: var(--font-ui); font-size: 0.78rem; color: var(--comment); border: 1px dashed var(--current-line); border-radius: 8px; padding: 1rem; text-align: center; line-height: 1.6; }
+.notes { font-family: var(--font-ui); font-size: 0.72rem; color: var(--comment); line-height: 1.6; max-width: 80ch; }
 
 .cards { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 .card { background: var(--surface); border: 1px solid var(--current-line); border-radius: 8px; padding: 0.7rem 0.9rem; }
 .card .label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--comment); font-weight: 700; }
-.card .value { font-family: "JetBrains Mono", monospace; font-size: 1.35rem; }
+.card .value { font-family: var(--font-ui); font-size: 1.35rem; }
 .chart { width: 100%; height: 220px; display: block; }
-.chart text { font: 11px "JetBrains Mono", monospace; fill: var(--comment); }
+.chart text { font: 11px var(--font-ui); fill: var(--comment); }
 
 .res { max-height: 340px; overflow: auto; border: 1px solid var(--current-line); border-radius: 6px; background: var(--bg); }
 .res[hidden] { display: none; }
 .res button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--current-line); border-radius: 0; background: transparent; font-weight: 500; padding: 0.5rem 0.75rem; line-height: 1.25; }
-.res button small { display: block; font-family: "JetBrains Mono", monospace; font-size: 0.7rem; color: var(--comment); }
+.res button small { display: block; font-family: var(--font-ui); font-size: 0.7rem; color: var(--comment); }
 .res button:hover { background: var(--surface); }
 .prog { height: 4px; background: var(--current-line); border-radius: 2px; overflow: hidden; margin-top: 0.5rem; }
 .prog i { display: block; height: 100%; width: 0; background: var(--pink); }
-.totals { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; font-family: "JetBrains Mono", monospace; font-size: 0.8rem; color: var(--comment); }
+.totals { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; font-family: var(--font-ui); font-size: 0.8rem; color: var(--comment); }
 .totals b { font-size: 1.1rem; color: var(--fg); margin-right: 0.3ch; }
 
 .gap-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
@@ -105,8 +105,8 @@ label { display: grid; gap: 0.25rem; font-size: 0.78rem; font-weight: 700; text-
 .bar { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) minmax(0, 8em); gap: 0.8rem; align-items: center; padding: 0.25rem 0; }
 @media (max-width: 560px) { .bar { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0.2rem; } .bar .track { grid-column: 1 / -1; grid-row: 2; } }
 .bar .n { font-weight: 700; line-height: 1.15; }
-.bar .n small { display: block; font-family: "JetBrains Mono", monospace; font-size: 0.68rem; color: var(--comment); font-weight: 400; }
-.bar .p { text-align: right; font-family: "JetBrains Mono", monospace; font-size: 0.9rem; white-space: nowrap; }
+.bar .n small { display: block; font-family: var(--font-ui); font-size: 0.68rem; color: var(--comment); font-weight: 400; }
+.bar .p { text-align: right; font-family: var(--font-ui); font-size: 0.9rem; white-space: nowrap; }
 .bar .p small { display: block; color: var(--comment); font-size: 0.68rem; }
 .track { height: 12px; border-radius: 6px; background: var(--bg); border: 1px solid var(--current-line); position: relative; overflow: hidden; }
 .track i { position: absolute; inset: 0 auto 0 0; background: var(--green); border-radius: 6px; }
@@ -118,7 +118,7 @@ label { display: grid; gap: 0.25rem; font-size: 0.78rem; font-weight: 700; text-
 
 .edgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.6rem; }
 .edgrid .unit { text-transform: none; letter-spacing: 0; }
-.edgrid label small { text-transform: none; letter-spacing: 0; font-weight: 400; font-family: "JetBrains Mono", monospace; font-size: 0.68rem; }
+.edgrid label small { text-transform: none; letter-spacing: 0; font-weight: 400; font-family: var(--font-ui); font-size: 0.68rem; }
 .edgrid label.warn small { color: var(--orange); }
 .edgrid label.warn input { border-color: var(--orange); }
 .edgrid label.miss small { color: var(--comment); }
@@ -129,8 +129,8 @@ label { display: grid; gap: 0.25rem; font-size: 0.78rem; font-weight: 700; text-
 .res button .mine { color: var(--pink); }
 .myf { display: flex; align-items: center; gap: 0.6rem; border-bottom: 1px dashed var(--current-line); padding: 0.2rem 0; }
 .myf span { flex: 1; line-height: 1.25; }
-.myf small { display: block; font-family: "JetBrains Mono", monospace; font-size: 0.7rem; color: var(--comment); }
-.toast { position: fixed; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--surface); border: 1px solid var(--current-line); border-radius: 8px; padding: 0.4rem 0.4rem 0.4rem 1rem; display: flex; gap: 0.8rem; align-items: center; z-index: 50; font-family: "JetBrains Mono", monospace; font-size: 0.85rem; max-width: calc(100vw - 2rem); }
+.myf small { display: block; font-family: var(--font-ui); font-size: 0.7rem; color: var(--comment); }
+.toast { position: fixed; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--surface); border: 1px solid var(--current-line); border-radius: 8px; padding: 0.4rem 0.4rem 0.4rem 1rem; display: flex; gap: 0.8rem; align-items: center; z-index: 50; font-family: var(--font-ui); font-size: 0.85rem; max-width: calc(100vw - 2rem); }
 .toast[hidden] { display: none; }
 </style>
 <link rel="stylesheet" href="/responsive.css">

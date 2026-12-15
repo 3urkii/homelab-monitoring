@@ -13,7 +13,11 @@ The landing page is **Today**: one card per enabled feature, grouped into four a
 | **learn** | español |
 | **lab** | machines (monitoring), Minecraft servers, network |
 
-The lab folds into a single "all systems up" line while nothing there needs attention, and opens by itself when a machine is down or an alert fires (you can also open it by hand; that choice is remembered in the browser). Every page has a menu button in its header that lists the same areas and pages.
+The lab folds into a single "all systems up" line while nothing there needs attention, and opens by itself when a machine is down or an alert fires (you can also open it by hand; that choice is remembered in the browser). Each card shows one number or headline; the details are on the page behind it.
+
+**Navigation.** Wide windows have a sidebar with every area and page; phones and the iPhone Duo cover screen have a tab bar (an area with several pages opens a sheet). Press **⌘K** (Ctrl+K), or the search button, for the command bar: jump to a page, switch theme, open the TV remote, camera or weather, and switch lights, scenes and the TV.
+
+**Look.** The lab pages keep the terminal style (theme palette, JetBrains Mono, scanlines). Today, me, home and learn use a calm, flat style in Inter: light under a light theme, dark under a dark one. Themes: auto, Dracula, Catppuccin Latte, Nord, Tokyo Night. To adjust the calm style, edit the `--calm-*` tokens and the colours in the "Calm style" block of `public/theme.css`.
 
 Only features with a block in `config.js` appear. Personal areas (Oura, fitness) follow their `cfAccessEmails`: through Cloudflare Access, other users see neither the cards nor the menu entries.
 
@@ -457,7 +461,9 @@ See `docs/superpowers/specs/2026-04-15-homelab-dashboard-design.md` for the desi
 - `lib/registry.js` — module registry: mounts each module, serves the menu (`/api/modules`) and the Today cards (`/api/today`)
 - `lib/modules/` — one file per feature (routes + menu entries + Today card); `index.js` lists them. To add a feature, add a file there and a line in `index.js`
 - `lib/access.js` — Cloudflare Access email gate for personal pages and their cards
-- `public/today.js`, `public/shell.js` — the Today page and the shared menu
+- `public/today.js` — the Today page's cards
+- `public/shell.js` — sidebar, tab bar and ⌘K command bar on every page
+- `public/theme.css`, `public/theme.js` — themes, the calm and terminal styles (`<html data-style>`), shared components
 - `lib/poller.js` — interval loop, in-memory cache, rate calculation, error isolation, persistence
 - `lib/storage.js` — SQLite time-series store with tiered retention
 - `lib/proxmox.js` — Proxmox API client (`/cluster/resources` + `/nodes/<name>/status`)
