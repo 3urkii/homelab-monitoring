@@ -904,3 +904,47 @@ html:has(.tv-remote-sheet[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .cam-sheet .cam-live::before { animation: none; }
 }
+
+/* ============================================================
+   Navigation (menu chip + <dialog> sheet), mounted by shell.js
+   Pages: every page with a .page-header
+   ============================================================ */
+
+.nav-sheet { width: 340px; max-height: 86vh; overflow: auto; }
+.nav-sheet .sheet-glow { box-shadow: 0 0 24px rgba(var(--purple-rgb), 0.15); }
+.nav-sheet .sheet-section-label .accent { color: var(--purple); }
+.nav-list { display: flex; flex-direction: column; gap: 0.9rem; }
+.nav-loading {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.72rem; color: var(--comment);
+}
+.nav-area-label {
+  font-family: Rajdhani, monospace;
+  font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.14em; color: var(--comment);
+  margin-bottom: 0.35rem;
+}
+.nav-area-label .accent { margin-right: 0.4ch; opacity: 0.7; }
+.nav-area[data-area="me"] .nav-area-label .accent    { color: var(--green); }
+.nav-area[data-area="home"] .nav-area-label .accent  { color: var(--pink); }
+.nav-area[data-area="learn"] .nav-area-label .accent { color: var(--orange); }
+.nav-area[data-area="lab"] .nav-area-label .accent   { color: var(--cyan); }
+.nav-items { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.nav-item {
+  display: inline-flex; align-items: center; gap: 0.35ch;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--current-line);
+  border-radius: 6px;
+  color: var(--fg);
+  text-decoration: none;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.8rem;
+  transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+}
+.nav-item.is-current { border-color: var(--purple); color: var(--purple); }
+.nav-ext { color: var(--comment); font-size: 0.7rem; }
+@media (hover: hover) and (pointer: fine) {
+  .nav-item:hover { border-color: var(--purple); color: var(--purple); }
+  .nav-chip:hover { color: var(--purple); border-color: var(--purple); }
+}
+.nav-chip[aria-expanded="true"] { color: var(--purple); border-color: var(--purple); }

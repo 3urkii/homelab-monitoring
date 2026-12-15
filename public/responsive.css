@@ -34,9 +34,10 @@ footer { padding-bottom: max(1.5rem, var(--safe-bottom)); overflow-wrap: anywher
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-/* Landing tiles: 2 columns from ~33rem (unfolded Duo inner screen), never 3 (4 tiles → 2×2, not 3+1). */
+/* Today cards: 2 columns from ~33rem (unfolded Duo inner screen), never 3. auto-fill keeps a
+   lone card in an area at half width instead of stretching it across. */
 .tile-grid {
-  grid-template-columns: repeat(auto-fit,
+  grid-template-columns: repeat(auto-fill,
     minmax(min(100%, max(16rem, calc((100% - 2rem) / 3 + 1px))), 1fr));
 }
 .machines-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 23.75rem), 1fr)); }

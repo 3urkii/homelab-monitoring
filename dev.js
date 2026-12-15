@@ -11,6 +11,7 @@ const { buildG2Widget, widgetManifest } = require('./lib/g2_widget.js');
 const { spawn } = require('node:child_process');
 const { OuraStore, registerOuraRoutes } = require('./lib/oura.js');
 const { FitnessStore, registerFitnessRoutes } = require('./lib/fitness.js');
+const { makeInstance, mountShell } = require('./lib/registry.js');
 
 const RANGE_PRESETS = {
   '1h':  60 * 60 * 1000,
@@ -396,9 +397,10 @@ app.get('/api/servers/:serverId/mc/stats/history', withMockServer((ms, req, res)
 app.get('/monitoring', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'monitoring.html')));
 app.get('/lights', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'lights.html')));
 app.get('/chat', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'chat.html')));
+app.get('/espanol', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'espanol.html')));
 
 // ── Weather mock (Open-Meteo emulation) ────────────────
-app.get('/api/weather', (_req, res) => {
+function mockWeather() {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const days = Array.from({ length: 7 }, (_, i) => {
@@ -409,7 +411,7 @@ app.get('/api/weather', (_req, res) => {
   const codes = [1, 2, 3, 61, 80, 95, 0];
   const sunrise = days.map((d) => `${d.toISOString().slice(0, 10)}T06:42`);
   const sunset = days.map((d) => `${d.toISOString().slice(0, 10)}T20:18`);
-  res.json({
+  return {
     label: 'Dev City',
     unit: 'celsius',
     current: {
@@ -430,8 +432,9 @@ app.get('/api/weather', (_req, res) => {
       sunset,
     },
     fetchedAt: Date.now(),
-  });
-});
+  };
+}
+app.get('/api/weather', (_req, res) => res.json(mockWeather()));
 
 // ── Chat mock (Home Assistant /api/conversation/process emulation) ─
 const chatSessions = new Map();
@@ -723,16 +726,51 @@ app.get('/api/camera/status', (_req, res) => res.json(devCamera.status()));
 // Oura: real files, no mocks (health data is never committed as a fixture). Defaults to the
 // Mac's push work dir; override with OURA_DIR. /api/oura/* returns 503 when absent.
 const ouraDir = process.env.OURA_DIR || path.join(require('node:os').homedir(), '.oura', 'push');
-registerOuraRoutes(app, new OuraStore({
+const devOura = new OuraStore({
   dbPath: path.join(ouraDir, 'oura.db'),
   summaryPath: path.join(ouraDir, 'summary.json'),
-}), { pagePath: path.join(__dirname, 'private', 'oura.html') });
+});
+registerOuraRoutes(app, devOura, { pagePath: path.join(__dirname, 'private', 'oura.html') });
 
 // Fitness: a separate dev database so trying the page never touches a real log.
-registerFitnessRoutes(app, new FitnessStore({ dbPath: path.join(__dirname, 'data', 'fitness-dev.db') }), {
+const devFitness = new FitnessStore({ dbPath: path.join(__dirname, 'data', 'fitness-dev.db') });
+registerFitnessRoutes(app, devFitness, {
   pagePath: path.join(__dirname, 'private', 'fitness.html'),
   foodsPath: path.join(__dirname, 'private', 'fitness-foods.json.gz'),
 });
+
+// Navigation and Today page: the real registry, fed from the mocks above. Each module's
+// glance builder is the same function production uses; only its inputs are mocked.
+const M = Object.fromEntries(require('./lib/modules/index.js').map((m) => [m.id, m]));
+const { requestDay } = require('./lib/day.js');
+const devModules = [
+  makeInstance(M.oura, {
+    nav: [{ href: '/oura', label: 'sleep' }],
+    glance: (req) => {
+      try { return M.oura.ouraGlance(devOura.nights(), devOura.activity(), requestDay(req)); }
+      catch (err) { if (err.code === 'ENOENT') return { status: 'idle', lines: [[{ dim: 'no Oura data (set OURA_DIR)' }]] }; throw err; }
+    },
+  }),
+  makeInstance(M.fitness, { nav: [{ href: '/fitness' }], glance: (req) => M.fitness.fitnessGlance(devFitness.log(), requestDay(req)) }),
+  makeInstance(M.weather, { glance: () => M.weather.weatherGlance(mockWeather()) }),
+  makeInstance(M.lights, { nav: [{ href: '/lights' }], glance: () => M.lights.lightsGlance(lightsState, true) }),
+  makeInstance(M.camera, { glance: () => M.camera.cameraGlance(devCamera.status()) }),
+  makeInstance(M.chat, { nav: [{ href: '/chat' }], glance: () => M.chat.chatGlance(true, { model: 'dev-mock' }) }),
+  makeInstance(M.espanol, { nav: [{ href: '/espanol' }], glance: () => M.espanol.espanolGlance('dev-mock') }),
+  makeInstance(M.monitoring, {
+    nav: [{ href: '/monitoring', label: 'machines' }],
+    glance: () => M.monitoring.monitoringGlance(poller.getState(), mockActiveAlerts),
+  }),
+  makeInstance(M.minecraft, {
+    nav: devConfig.servers.map((s) => ({ href: `/plan/${s.id}`, label: s.label })),
+    glance: () => M.minecraft.minecraftGlance(devConfig.servers.map((s) => ({
+      label: s.label,
+      guestStatus: 'running',
+      players: mockServers.get(s.id)?.hasPlan ? null : 3,
+    }))),
+  }),
+];
+mountShell(app, devModules);
 
 app.use(express.static(path.join(__dirname, 'public')));
 
