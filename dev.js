@@ -770,11 +770,11 @@ function mockCalendarState() {
   const ymd = (t) => { const d = new Date(t); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   const ev = (title, s, e, location = null) => ({ title, start: s, end: e, allDay: false, location, calendar: 'work' });
   return {
-    calendars: [{ name: 'work', color: 'cyan' }],
+    calendars: [{ name: 'work', color: 'cyan', ok: true }, { name: 'home', color: 'pink', ok: true }],
     failed: [],
     events: [
       { title: 'Mom\'s birthday', start: at(0, 0), end: at(1, 0), allDay: true, date: ymd(at(0, 0)), endDate: ymd(at(1, 0)), calendar: 'home' },
-      ev('Gym', Date.now() - 2 * 3_600_000, Date.now() - 3_600_000),
+      { ...ev('Gym', Date.now() - 2 * 3_600_000, Date.now() - 3_600_000), calendar: 'home' },
       ev('Team standup', soon, soon + 15 * 60_000, 'Zoom'),
       ev('1:1 with Sam', soon + 2 * 3_600_000, soon + 2.5 * 3_600_000),
       ev('Design review', soon + 4 * 3_600_000, soon + 5 * 3_600_000, 'Room 4B'),
@@ -796,6 +796,20 @@ function mockNights() {
     };
   });
 }
+// Calendar page and hidden-calendar routes, on the mock day above (same list file shape as prod).
+const { HiddenCalendars, withoutHidden, registerHiddenRoutes } = require('./lib/calendar_hidden.js');
+const devHidden = new HiddenCalendars(path.join(dataDir, 'calendar-hidden-dev.json'));
+registerHiddenRoutes(app, devHidden, (_req, _res, next) => next());
+app.get('/calendar', (_req, res) => res.sendFile(path.join(__dirname, 'private', 'calendar.html')));
+app.get('/api/calendar/events', (req, res) => {
+  const start = Number(req.query.start) || Date.now();
+  const end = Number(req.query.end) || start + 14 * 86_400_000;
+  const state = mockCalendarState();
+  res.json({ ...state, events: state.events.filter((e) => e.start < end && e.end > start), zone: devZone(), start, end });
+});
+const devZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+const devCalendarState = () => withoutHidden(mockCalendarState(), devHidden.list());
+
 const devModules = [
   makeInstance(M.oura, {
     nav: [{ href: '/oura', label: 'sleep' }],
@@ -810,8 +824,8 @@ const devModules = [
   }),
   makeInstance(M.calendar, {
     nav: [{ href: '/calendar' }],
-    glance: (req) => M.calendar.calendarGlance({ ...mockCalendarState(), calendars: 1 }, { day: requestDay(req), zone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
-    brief: (req) => M.calendar.calendarBrief(mockCalendarState(), { day: requestDay(req), zone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+    glance: (req) => { const st = devCalendarState(); return M.calendar.calendarGlance({ ...st, calendars: st.calendars.length }, { day: requestDay(req), zone: devZone() }); },
+    brief: (req) => M.calendar.calendarBrief(devCalendarState(), { day: requestDay(req), zone: devZone() }),
   }),
   makeInstance(M.fitness, { nav: [{ href: '/fitness' }], glance: (req) => M.fitness.fitnessGlance(devFitness.log(), requestDay(req)) }),
   makeInstance(M.weather, { glance: () => M.weather.weatherGlance(mockWeather()), brief: () => M.weather.weatherBrief(mockWeather()) }),
