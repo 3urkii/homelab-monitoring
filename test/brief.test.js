@@ -30,3 +30,28 @@ test('calendar: failed feeds', () => {
   assert.deepEqual(b.events, []);
   assert.equal(b.tomorrow, null);
 });
+
+const night = (ymd, hrv, extra = {}) => ({ ymd, startUnix: 1, endUnix: 2, asleepMin: 430, efficiency: 90, hrv, rhr: 54, ...extra });
+
+test('oura: last night with hrv delta', () => {
+  const hrvs = [40, 42, 44, 46, 38, 41, 43, 48];
+  const nights = hrvs.map((h, i) => night(`2026-12-${String(8 + i).padStart(2, '0')}`, h));
+  const b = M.oura.ouraBrief(nights, '2026-12-15');
+  assert.equal(b.fresh, true);
+  assert.equal(b.night.ymd, '2026-12-15');
+  assert.equal(b.night.hrv, 48);
+  assert.equal(b.hrvDelta, 6);
+});
+
+test('oura: stale night', () => {
+  const b = M.oura.ouraBrief([night('2026-12-12', 40)], '2026-12-15');
+  assert.equal(b.fresh, false);
+  assert.equal(b.night.ymd, '2026-12-12');
+  assert.equal(b.hrvDelta, null);
+});
+
+test('oura: no nights', () => {
+  const b = M.oura.ouraBrief([], '2026-12-15');
+  assert.equal(b.night, null);
+  assert.equal(b.hrvDelta, null);
+});
