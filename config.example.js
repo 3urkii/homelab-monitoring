@@ -161,6 +161,34 @@ module.exports = {
   //   // barcodeLookup: true,
   // },
 
+  // Calendars at /calendar ("calendar" under "me" on Today and in the menu). Read-only, from
+  // each calendar's private iCal (ICS) link; no account login or OAuth. Where to find the link:
+  // - Google:  calendar.google.com → Settings → (your calendar) → Integrate calendar →
+  //            "Secret address in iCal format".
+  // - iCloud:  Calendar app → right-click the calendar → Share Calendar → Public Calendar →
+  //            copy the webcal:// link (anyone with the link can read it).
+  // - Outlook: outlook.com / Outlook on the web → Settings → Calendar → Shared calendars →
+  //            Publish a calendar → "Can view all details" → copy the ICS link.
+  // - Fastmail, Proton, Nextcloud: each calendar has an "export"/"share" ICS link.
+  // These links are secrets (anyone holding one can read the calendar). They stay in this
+  // file and on the server; browsers only receive the events.
+  // - calendars[]: name (shown on the page), url (https:// or webcal://), color (optional:
+  //   a theme colour name — cyan, pink, green, orange, purple, yellow, red — or "#rrggbb").
+  // - timezone: optional IANA zone for "today" and all-day events; defaults to this host's.
+  // - refreshMinutes: optional, how often each feed is re-downloaded (default 10).
+  //   Google's secret address itself only updates every few hours on Google's side.
+  // - cfAccessEmails: optional, same meaning as in the oura block.
+  // calendar: {
+  //   calendars: [
+  //     { name: "personal", url: "https://calendar.google.com/calendar/ical/REPLACE_ME/basic.ics", color: "cyan" },
+  //     { name: "family",   url: "webcal://p01-caldav.icloud.com/published/2/REPLACE_ME",       color: "pink" },
+  //     { name: "work",     url: "https://outlook.office365.com/owa/calendar/REPLACE_ME/calendar.ics", color: "orange" },
+  //   ],
+  //   // timezone: "Europe/Berlin",
+  //   // refreshMinutes: 10,
+  //   // cfAccessEmails: ["you@example.com"],
+  // },
+
   // Weather widget on the landing page. Powered by Open-Meteo (no API key).
   // Omit this block to hide the weather chip entirely. Coords don't need to be
   // exact — the nearest grid cell is used. unit defaults to "celsius".

@@ -8,7 +8,7 @@ The landing page is **Today**: one card per enabled feature, grouped into four a
 
 | Area | Cards |
 |---|---|
-| **me** | sleep (Oura), fitness |
+| **me** | sleep (Oura), fitness, calendar |
 | **home** | weather, lights, tv, camera, chat |
 | **learn** | español |
 | **lab** | machines (monitoring), Minecraft servers, network |
@@ -19,7 +19,13 @@ The lab folds into a single "all systems up" line while nothing there needs atte
 
 **Look.** The lab pages keep the terminal style (theme palette, JetBrains Mono, scanlines). Today, me, home and learn use a calm, flat style in Inter, in the same theme's colours. Themes: auto, Dracula, Catppuccin Latte, Nord, Tokyo Night. To adjust the calm style, edit the `--calm-*` tokens in the "Calm style" block of `public/theme.css`; colours come from the theme blocks above it.
 
-Only features with a block in `config.js` appear. Personal areas (Oura, fitness) follow their `cfAccessEmails`: through Cloudflare Access, other users see neither the cards nor the menu entries.
+Only features with a block in `config.js` appear. Personal areas (Oura, fitness, calendar) follow their `cfAccessEmails`: through Cloudflare Access, other users see neither the cards nor the menu entries.
+
+## Calendar
+
+`/calendar` shows the next two weeks from any number of calendars, merged and colour-coded, and the Today card shows what's on now, what's next and today's all-day events. Calendars are read from their private iCal (ICS) links, so there is no account login and nothing to authorise: Google ("Secret address in iCal format" in the calendar's settings), iCloud (Share Calendar → Public Calendar), Outlook (Settings → Calendar → Shared calendars → Publish a calendar), Fastmail, Proton, Nextcloud and anything else that exports ICS. Add a `calendar` block to `config.js` (see `config.example.js`).
+
+Read-only. Feeds are fetched by the server every 10 minutes (`refreshMinutes`). Recurring events, time zones, moved or cancelled instances and all-day events are handled. The links are secrets: they stay in `config.js` and never reach the browser. When a feed fails, its last good copy is kept and the Today card says it isn't updating. Google refreshes its secret address only every few hours, so new Google events can take that long to show up.
 
 ## Prerequisites
 
