@@ -138,7 +138,7 @@ module.exports = {
   //   // temperature: 0.7,
   // },
 
-  // Oura ring page at /oura (no landing tile; bookmark it). Reads the files the Mac pushes
+  // Oura ring page at /oura ("sleep" under "me" on Today and in the menu). Reads the files the Mac pushes
   // (see mac/README.md), opened read-only and reopened when replaced.
   // - cfAccessEmails: optional. Requests arriving through Cloudflare Access are allowed only
   //   for these emails; LAN/Tailscale requests (no Access header) are unaffected.
@@ -148,8 +148,8 @@ module.exports = {
   //   // cfAccessEmails: ["you@example.com"],
   // },
 
-  // Training and nutrition log at /fitness (no landing tile; bookmark it or add it to the
-  // iPhone home screen). Sets and food entries are stored in SQLite on this host.
+  // Training and nutrition log at /fitness (under "me" on Today and in the menu). Sets and
+  // food entries are stored in SQLite on this host.
   // - dbPath: optional, defaults to data/fitness.db.
   // - cfAccessEmails: optional, same meaning as in the oura block.
   // - barcodeLookup: optional, default true. Scanned barcodes not yet in "my foods" are looked

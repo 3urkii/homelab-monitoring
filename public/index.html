@@ -60,14 +60,13 @@ main {
 
 .tile-grid {
   display: grid; gap: 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   align-items: stretch;
 }
 
 .tile {
   position: relative;
   display: flex; flex-direction: column;
-  min-height: 168px;
+  min-height: 150px;
   padding: 1.25rem 1.5rem 1.25rem 1.65rem;
   background: var(--surface);
   border: 1px solid var(--current-line);
@@ -80,10 +79,9 @@ main {
     transform 200ms var(--ease-out);
   animation: tileEntry 380ms var(--ease-out) both;
 }
-.tile-grid > .tile:nth-child(1) { animation-delay: 60ms; }
-.tile-grid > .tile:nth-child(2) { animation-delay: 130ms; }
-.tile-grid > .tile:nth-child(3) { animation-delay: 200ms; }
-.tile-grid > .tile:nth-child(4) { animation-delay: 270ms; }
+.tile-grid > .tile:nth-child(2) { animation-delay: 70ms; }
+.tile-grid > .tile:nth-child(3) { animation-delay: 140ms; }
+.tile-grid > .tile:nth-child(n+4) { animation-delay: 210ms; }
 @keyframes tileEntry {
   from { opacity: 0; transform: translateY(6px); }
   to   { opacity: 1; transform: translateY(0); }
@@ -94,36 +92,23 @@ main {
   border-radius: 4px 0 0 4px;
   transition: opacity 200ms var(--ease-out);
 }
-.tile[data-accent="lights"]::before { background: var(--pink); }
-.tile[data-accent="network"]::before { background: var(--cyan); }
-.tile[data-accent="chat"]::before    { background: var(--orange); }
+.tile[data-area="me"]::before    { background: var(--green); }
+.tile[data-area="home"]::before  { background: var(--pink); }
+.tile[data-area="learn"]::before { background: var(--orange); }
+.tile[data-area="lab"]::before   { background: var(--cyan); }
+.tile[data-area="me"]    { --accent: var(--green);  --accent-rgb: var(--green-rgb); }
+.tile[data-area="home"]  { --accent: var(--pink);   --accent-rgb: var(--pink-rgb); }
+.tile[data-area="learn"] { --accent: var(--orange); --accent-rgb: var(--orange-rgb); }
+.tile[data-area="lab"]   { --accent: var(--cyan);   --accent-rgb: var(--cyan-rgb); }
 
 @media (hover: hover) and (pointer: fine) {
   .tile:hover {
-    border-color: var(--purple);
-    background: rgba(var(--purple-rgb), 0.04);
-  }
-  .tile[data-accent="lights"]:hover {
-    border-color: var(--pink);
-    background: rgba(var(--pink-rgb), 0.04);
-  }
-  .tile[data-accent="network"]:hover {
-    border-color: var(--cyan);
-    background: rgba(var(--cyan-rgb), 0.04);
-  }
-  .tile[data-accent="chat"]:hover {
-    border-color: var(--orange);
-    background: rgba(var(--orange-rgb), 0.04);
+    border-color: var(--accent, var(--purple));
+    background: rgba(var(--accent-rgb, var(--purple-rgb)), 0.04);
   }
   .tile:hover::before { opacity: 1; }
-  .tile:hover .tile-arrow { transform: translateX(3px); color: var(--purple); }
-  .tile[data-accent="lights"]:hover .tile-arrow { color: var(--pink); }
-  .tile[data-accent="network"]:hover .tile-arrow { color: var(--cyan); }
-  .tile[data-accent="chat"]:hover .tile-arrow { color: var(--orange); }
-  .tile:hover .tile-title { color: var(--purple); }
-  .tile[data-accent="lights"]:hover .tile-title { color: var(--pink); }
-  .tile[data-accent="network"]:hover .tile-title { color: var(--cyan); }
-  .tile[data-accent="chat"]:hover .tile-title { color: var(--orange); }
+  .tile:hover .tile-arrow { transform: translateX(3px); color: var(--accent, var(--purple)); }
+  .tile:hover .tile-title { color: var(--accent, var(--purple)); }
 }
 
 .tile-head {
@@ -171,10 +156,8 @@ main {
 .tile-stat-line .bullet { color: var(--current-line); }
 .tile-stat-line .value { color: var(--fg); }
 .tile-stat-line .value.dim { color: var(--comment); font-style: italic; }
-.tile-stat-line .value strong { color: var(--purple); font-weight: 700; }
-.tile[data-accent="lights"] .tile-stat-line .value strong { color: var(--pink); }
-.tile[data-accent="network"] .tile-stat-line .value strong { color: var(--cyan); }
-.tile[data-accent="chat"] .tile-stat-line .value strong { color: var(--orange); }
+.tile-stat-line .value strong { color: var(--accent, var(--purple)); font-weight: 700; }
+.tile-stat-line .value .dim { color: var(--comment); font-style: italic; }
 .tile-stat-line .alert { color: var(--red); }
 
 .tile-foot {
@@ -201,6 +184,53 @@ footer {
 }
 footer .prompt { color: var(--green); margin-right: 0.5ch; }
 
+
+#today { display: flex; flex-direction: column; gap: 1.75rem; }
+.area { display: flex; flex-direction: column; }
+.section-title[data-area="me"] .accent    { color: var(--green); }
+.section-title[data-area="home"] .accent  { color: var(--pink); }
+.section-title[data-area="learn"] .accent { color: var(--orange); }
+.section-title[data-area="lab"] .accent   { color: var(--cyan); }
+.section-title .attention { color: var(--red); margin-left: 0.6ch; letter-spacing: 0.08em; }
+
+/* The lab folds into one line while everything there is fine. */
+.lab-line {
+  display: flex; align-items: center; gap: 0.6rem;
+  width: 100%;
+  padding: 0.8rem 1.1rem 0.8rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--current-line);
+  border-radius: 4px;
+  color: var(--fg);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.78rem;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 200ms var(--ease-out);
+}
+.lab-line .tile-status-dot { background: var(--green); }
+.lab-line .lab-summary { flex: 1; min-width: 0; color: var(--comment); }
+.lab-line .lab-summary strong { color: var(--fg); font-weight: 700; }
+.lab-line .lab-toggle { color: var(--comment); font-size: 0.7rem; white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) {
+  .lab-line:hover { border-color: var(--cyan); }
+  .lab-line:hover .lab-toggle { color: var(--cyan); }
+}
+.lab-hide {
+  margin-left: auto; border: 0; background: transparent; cursor: pointer;
+  font-family: "JetBrains Mono", monospace; font-size: 0.68rem; color: var(--comment);
+  text-transform: none; letter-spacing: 0.02em;
+}
+.lab-hide:hover { color: var(--cyan); }
+.section-title { display: flex; align-items: center; }
+
+.today-error {
+  font-family: "JetBrains Mono", monospace; font-size: 0.78rem; color: var(--red);
+}
+.today-empty {
+  font-family: "JetBrains Mono", monospace; font-size: 0.78rem; color: var(--comment);
+}
+
 /* Narrow screens (phone, folded Duo cover screen): every tile above the fold.
    One-row header, no decorative hero, compact tiles with the foot line in the head row. */
 @media (max-width: 520px) {
@@ -208,7 +238,8 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
   .page-header { gap: 0.5rem; }
   .brand { font-size: 1.15rem; flex: 0 1 auto; margin-right: auto; }
   .header-chrome { flex-wrap: nowrap; gap: 0.4rem; flex: none; }
-  .hero, .section-title { display: none; }
+  .hero { display: none; }
+  .section-title { margin-bottom: 0.5rem; }
   .tile-grid { gap: 0.85rem; }
   .tile {
     display: grid;
@@ -243,6 +274,7 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
 <script src="/weather.js" defer></script>
 <script src="/tv.js" defer></script>
 <script src="/camera.js" defer></script>
+<script src="/shell.js" defer></script>
 </head>
 <body data-page="landing">
 <div class="page-chrome">
@@ -295,68 +327,10 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
 </div>
 <main>
   <section class="hero">
-    <div class="hero-prompt"><span class="prompt">$</span>welcome home</div>
-    <div class="hero-tagline">choose a <span class="accent">destination</span></div>
+    <div class="hero-prompt"><span class="prompt">$</span><span id="greeting">welcome home</span></div>
+    <div class="hero-tagline" id="todayDate">today</div>
   </section>
-
-  <section>
-    <div class="section-title"><span class="accent">&gt;</span>services</div>
-    <div class="tile-grid" id="tileGrid">
-
-      <a class="tile" href="/monitoring" data-accent="monitoring" data-status="idle" id="monitoringTile">
-        <div class="tile-head">
-          <span class="tile-status-dot"></span>
-          <span class="tile-title">monitoring</span>
-          <span class="tile-arrow">→</span>
-        </div>
-        <div class="tile-body">
-          <div class="tile-stat-line"><span class="bullet">▸</span><span class="value" id="monMachines"><span class="dim">— machines</span></span></div>
-          <div class="tile-stat-line"><span class="bullet">▸</span><span class="value" id="monGuests"><span class="dim">— guests running</span></span></div>
-        </div>
-        <div class="tile-foot"><span class="prompt">$</span><span id="monFoot">probing /api/stats…</span></div>
-      </a>
-
-      <a class="tile" href="#" data-accent="network" data-status="up" id="networkTile" rel="noopener" hidden>
-        <div class="tile-head">
-          <span class="tile-status-dot"></span>
-          <span class="tile-title">network</span>
-          <span class="tile-arrow">→</span>
-        </div>
-        <div class="tile-body">
-          <div class="tile-stat-line"><span class="bullet">▸</span><span class="value" id="networkLabel">unifi <strong>controller</strong></span></div>
-          <div class="tile-stat-line" id="networkGatewayLine" hidden><span class="bullet">▸</span><span class="value">gateway · <strong id="networkGateway"></strong></span></div>
-        </div>
-        <div class="tile-foot"><span class="prompt">$</span>launch unifi app</div>
-      </a>
-
-      <a class="tile" href="/lights" data-accent="lights" data-status="up" id="lightsTile" hidden>
-        <div class="tile-head">
-          <span class="tile-status-dot"></span>
-          <span class="tile-title">lights</span>
-          <span class="tile-arrow">→</span>
-        </div>
-        <div class="tile-body">
-          <div class="tile-stat-line"><span class="bullet">▸</span><span class="value" id="lightsOn"><span class="dim">— of — lights on</span></span></div>
-          <div class="tile-stat-line"><span class="bullet">▸</span><span class="value" id="lightsRooms"><span class="dim">— rooms</span></span></div>
-        </div>
-        <div class="tile-foot"><span class="prompt">$</span><span id="lightsFoot">probing /api/lights…</span></div>
-      </a>
-
-      <a class="tile" href="/chat" data-accent="chat" data-status="up" id="chatTile" hidden>
-        <div class="tile-head">
-          <span class="tile-status-dot"></span>
-          <span class="tile-title">chat</span>
-          <span class="tile-arrow">→</span>
-        </div>
-        <div class="tile-body">
-          <div class="tile-stat-line"><span class="bullet">▸</span><span class="value">talk to <strong>nabu</strong></span></div>
-          <div class="tile-stat-line"><span class="bullet">▸</span><span class="value" id="chatAgent"><span class="dim">probing assist agent…</span></span></div>
-        </div>
-        <div class="tile-foot"><span class="prompt">$</span><span id="chatFoot">via home assistant</span></div>
-      </a>
-
-    </div>
-  </section>
+  <div id="today" aria-live="polite"><div class="today-empty">loading today…</div></div>
 </main>
 <dialog class="tv-remote-sheet cam-sheet" id="camFeed" aria-label="camera feed">
   <div class="sheet-glow" aria-hidden="true"></div>
@@ -395,223 +369,7 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
     <div class="tv-shortcut-grid" data-tv-shortcuts></div>
   </div>
 </dialog>
-<footer><span class="prompt">$</span>burkii.home — local home network hub</footer>
-<script>
-const POLL_INTERVAL_MS = 5000;
-
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
-}
-
-let lastLightsAvail = null;
-
-async function refreshMonitoring() {
-  const tile = document.getElementById('monitoringTile');
-  const machinesEl = document.getElementById('monMachines');
-  const guestsEl = document.getElementById('monGuests');
-  const footEl = document.getElementById('monFoot');
-  try {
-    const res = await fetch('/api/stats');
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    const entries = Object.entries(data.machines || {});
-    const total = entries.length;
-    const upCount = entries.filter(([, m]) => m.status === 'up').length;
-    const downCount = total - upCount;
-    let guestRunning = 0, guestTotal = 0;
-    for (const [, m] of entries) {
-      if (Array.isArray(m.guests)) {
-        guestTotal += m.guests.length;
-        guestRunning += m.guests.filter((g) => g.status === 'running').length;
-      }
-    }
-    machinesEl.innerHTML = downCount > 0
-      ? `<strong>${upCount}</strong> of <strong>${total}</strong> machines up <span class="alert">· ${downCount} down</span>`
-      : `<strong>${total}</strong> machines · all up`;
-    guestsEl.innerHTML = guestTotal > 0
-      ? `<strong>${guestRunning}</strong> of <strong>${guestTotal}</strong> guests running`
-      : `<span class="dim">no guests reported</span>`;
-    tile.dataset.status = data.globalStatus || 'down';
-    footEl.textContent = `last poll ${new Date(data.lastPoll).toLocaleTimeString()}`;
-  } catch (err) {
-    machinesEl.innerHTML = `<span class="dim">unreachable</span>`;
-    guestsEl.innerHTML = `<span class="dim">—</span>`;
-    tile.dataset.status = 'down';
-    footEl.textContent = `error: ${err.message}`;
-  }
-}
-
-let chatAgentInfoFetched = false;
-async function fetchChatAgentInfo() {
-  const agentEl = document.getElementById('chatAgent');
-  try {
-    const r = await fetch('/api/chat/agent-info');
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const info = await r.json();
-    if (info && info.model) {
-      agentEl.innerHTML = `model · <strong>${escapeHtml(info.model)}</strong>`;
-    } else {
-      agentEl.innerHTML = `model · <strong>unknown</strong>`;
-    }
-  } catch {
-    agentEl.innerHTML = `model · <strong>unknown</strong>`;
-  }
-}
-
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[c]);
-}
-
-function setChatTile(haAvailable, haOnline) {
-  const tile = document.getElementById('chatTile');
-  const agentEl = document.getElementById('chatAgent');
-  const footEl = document.getElementById('chatFoot');
-  if (!haAvailable) {
-    tile.hidden = true;
-    return;
-  }
-  tile.hidden = false;
-  if (haOnline === false) {
-    tile.classList.add('unavailable');
-    tile.dataset.status = 'down';
-    agentEl.innerHTML = `<span class="dim">home assistant offline</span>`;
-    footEl.textContent = 'reconnecting…';
-    chatAgentInfoFetched = false;
-    return;
-  }
-  tile.classList.remove('unavailable');
-  tile.dataset.status = 'up';
-  footEl.textContent = 'via home assistant';
-  if (!chatAgentInfoFetched) {
-    chatAgentInfoFetched = true;
-    fetchChatAgentInfo();
-  }
-}
-
-async function probeLights() {
-  const tile = document.getElementById('lightsTile');
-  try {
-    const res = await fetch('/api/lights');
-    if (res.status === 404) {
-      lastLightsAvail = false;
-      tile.hidden = true;
-      setChatTile(false);
-      return;
-    }
-    lastLightsAvail = true;
-    tile.hidden = false;
-    if (res.status === 503) {
-      tile.classList.add('unavailable');
-      tile.dataset.status = 'down';
-      document.getElementById('lightsOn').innerHTML = `<span class="dim">home assistant offline</span>`;
-      document.getElementById('lightsRooms').innerHTML = `<span class="dim">—</span>`;
-      document.getElementById('lightsFoot').textContent = 'reconnecting…';
-      setChatTile(true, false);
-      return;
-    }
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    tile.classList.remove('unavailable');
-    const snap = await res.json();
-    renderLights(snap);
-    setChatTile(true, true);
-  } catch (err) {
-    if (lastLightsAvail !== false) {
-      tile.classList.add('unavailable');
-      tile.dataset.status = 'down';
-      document.getElementById('lightsFoot').textContent = `error: ${err.message}`;
-      setChatTile(true, false);
-    }
-  }
-}
-
-function renderLights(snap) {
-  const tile = document.getElementById('lightsTile');
-  tile.classList.remove('unavailable');
-  const onEl = document.getElementById('lightsOn');
-  const roomsEl = document.getElementById('lightsRooms');
-  const footEl = document.getElementById('lightsFoot');
-
-  const rooms = snap.rooms || [];
-  const unassignedLights = (snap.unassigned && snap.unassigned.lights) || [];
-  const allLights = [...rooms.flatMap((r) => r.lights || []), ...unassignedLights];
-  const total = allLights.length;
-  const onCount = allLights.filter((l) => l.on).length;
-  const activeRooms = rooms.filter((r) => (r.lights || []).some((l) => l.on));
-
-  if (total === 0) {
-    onEl.innerHTML = `<span class="dim">no lights detected</span>`;
-    roomsEl.innerHTML = `<span class="dim">—</span>`;
-    tile.dataset.status = 'up';
-    footEl.textContent = 'idle';
-    return;
-  }
-  onEl.innerHTML = `<strong>${onCount}</strong> of <strong>${total}</strong> lights on`;
-  if (rooms.length > 0) {
-    if (activeRooms.length === 0) {
-      roomsEl.innerHTML = `<strong>${rooms.length}</strong> rooms · <span class="dim">all dark</span>`;
-    } else if (activeRooms.length <= 2) {
-      const names = activeRooms.map((r) => escapeHtml(r.name.toLowerCase())).join(', ');
-      roomsEl.innerHTML = `active: <strong>${names}</strong>`;
-    } else {
-      roomsEl.innerHTML = `<strong>${activeRooms.length}</strong> of <strong>${rooms.length}</strong> rooms active`;
-    }
-  } else {
-    roomsEl.innerHTML = `<span class="dim">no rooms grouped</span>`;
-  }
-  tile.dataset.status = 'up';
-  footEl.textContent = onCount > 0 ? `${onCount} active` : 'idle';
-}
-
-const UNIFI_IOS_SCHEME = 'unifi-network://';
-const UNIFI_ANDROID_SCHEME = 'unifi-network';
-const UNIFI_ANDROID_PACKAGE = 'com.ubnt.easyunifi';
-let networkFallbackUrl = null;
-
-async function configureNetworkTile() {
-  const tile = document.getElementById('networkTile');
-  try {
-    const r = await fetch('/api/landing-config');
-    if (!r.ok) return;
-    const cfg = await r.json();
-    if (!cfg.network || !cfg.network.url) return;
-    networkFallbackUrl = cfg.network.url;
-    tile.href = cfg.network.url;
-    if (cfg.network.label) {
-      document.getElementById('networkLabel').innerHTML =
-        cfg.network.label.replace(/(\S+)$/, '<strong>$1</strong>');
-    }
-    if (cfg.network.gateway) {
-      document.getElementById('networkGateway').textContent = cfg.network.gateway;
-      document.getElementById('networkGatewayLine').hidden = false;
-    }
-    tile.hidden = false;
-  } catch {}
-}
-
-document.getElementById('networkTile').addEventListener('click', (e) => {
-  if (!networkFallbackUrl) { e.preventDefault(); return; }
-  const ua = navigator.userAgent;
-  const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document);
-  const isAndroid = /Android/.test(ua);
-  if (!isIOS && !isAndroid) return; // desktop: let the browser follow href
-
-  e.preventDefault();
-
-  if (isAndroid) {
-    const intent = `intent://#Intent;scheme=${UNIFI_ANDROID_SCHEME};package=${UNIFI_ANDROID_PACKAGE};end`;
-    window.location.href = intent;
-    return;
-  }
-
-  window.location.href = UNIFI_IOS_SCHEME;
-});
-
-configureNetworkTile();
-refreshMonitoring();
-probeLights();
-setInterval(() => { refreshMonitoring(); probeLights(); }, POLL_INTERVAL_MS);
-</script>
+<footer><span class="prompt">$</span>burkii.home — home, health and homelab</footer>
+<script src="/today.js"></script>
 </body>
 </html>

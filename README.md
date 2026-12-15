@@ -1,6 +1,21 @@
 # Homelab Dashboard
 
-Local-network dashboard for monitoring Proxmox hosts with auto-discovered LXCs/VMs, historical graphs, and ntfy alerting.
+Personal home dashboard (burkii.home): sleep and training, lights, TV and camera, a Spanish trainer, and the homelab itself — Proxmox hosts with auto-discovered LXCs/VMs, historical graphs, Minecraft servers and ntfy alerting.
+
+## Today and the areas
+
+The landing page is **Today**: one card per enabled feature, grouped into four areas.
+
+| Area | Cards |
+|---|---|
+| **me** | sleep (Oura), fitness |
+| **home** | weather, lights, tv, camera, chat |
+| **learn** | español |
+| **lab** | machines (monitoring), Minecraft servers, network |
+
+The lab folds into a single "all systems up" line while nothing there needs attention, and opens by itself when a machine is down or an alert fires (you can also open it by hand; that choice is remembered in the browser). Every page has a menu button in its header that lists the same areas and pages.
+
+Only features with a block in `config.js` appear. Personal areas (Oura, fitness) follow their `cfAccessEmails`: through Cloudflare Access, other users see neither the cards nor the menu entries.
 
 ## Prerequisites
 
@@ -414,7 +429,7 @@ Changes to what the pages and widget *show* (`lib/g2_pages.js`, `lib/g2_widget.j
 
 ## Fitness log (training and nutrition)
 
-`/fitness` is a private log for calisthenics training and food, with a nutrient-gap report. Like `/oura` it has no landing tile; bookmark it or add it to the iPhone home screen.
+`/fitness` is a private log for calisthenics training and food, with a nutrient-gap report. Its Today card shows today's calories, protein (against 1.6 g/kg when body weight is set) and sets.
 
 - **Training:** log sets as reps or timed holds, with a progression level (tuck, straddle, full…), assistance or load, and a note. A chart shows the best set per session for each exercise.
 - **Food:** search about 8,400 foods from USDA SR Legacy (public domain) and log amounts in grams or household measures. Each entry stores its nutrient totals, so exports stand on their own.
@@ -438,12 +453,17 @@ The food table ships as `private/fitness-foods.json.gz` (about 0.5 MB) and is se
 
 See `docs/superpowers/specs/2026-04-15-homelab-dashboard-design.md` for the design document.
 
-- `server.js` — Express wiring, config validation, routes, storage, rollup job
+- `server.js` — config validation, shared services (storage, poller, alerts, Home Assistant client), rollup job, and the module registry
+- `lib/registry.js` — module registry: mounts each module, serves the menu (`/api/modules`) and the Today cards (`/api/today`)
+- `lib/modules/` — one file per feature (routes + menu entries + Today card); `index.js` lists them. To add a feature, add a file there and a line in `index.js`
+- `lib/access.js` — Cloudflare Access email gate for personal pages and their cards
+- `public/today.js`, `public/shell.js` — the Today page and the shared menu
 - `lib/poller.js` — interval loop, in-memory cache, rate calculation, error isolation, persistence
 - `lib/storage.js` — SQLite time-series store with tiered retention
 - `lib/proxmox.js` — Proxmox API client (`/cluster/resources` + `/nodes/<name>/status`)
 - `lib/node_exporter.js` — Prometheus text parser + HTTP fetch
 - `lib/home_assistant.js` — Home Assistant WebSocket client + light/scene parsers (optional, enabled when `homeAssistant` block is in config)
 - `lib/sse_broker.js` — generic Server-Sent Events fan-out used to push HA state to browser clients
-- `public/index.html` — self-contained frontend (Dracula palette, JetBrains Mono, Rajdhani, uPlot modal)
+- `public/index.html` — the Today page (cards rendered by `public/today.js`)
+- `public/monitoring.html` — machines, guests and charts (Dracula palette, JetBrains Mono, Rajdhani, uPlot modal)
 - `public/lights.html` — lights & scenes UI (optional)
