@@ -34,11 +34,12 @@ footer { padding-bottom: max(1.5rem, var(--safe-bottom)); overflow-wrap: anywher
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-/* Today cards: 2 columns from ~33rem (unfolded Duo inner screen), never 3. auto-fill keeps a
-   lone card in an area at half width instead of stretching it across. */
+/* Today cards are glanceable (one number each), so they pack tighter: two a row on
+   phones and the Duo cover screen, up to three on wide windows, never more. auto-fill
+   keeps a lone card in an area at its column width instead of stretching it across. */
 .tile-grid {
   grid-template-columns: repeat(auto-fill,
-    minmax(min(100%, max(16rem, calc((100% - 2rem) / 3 + 1px))), 1fr));
+    minmax(min(100%, max(9.5rem, calc((100% - 1.5rem) / 3))), 1fr));
 }
 .machines-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 23.75rem), 1fr)); }
 .room-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.25rem), 1fr)); }

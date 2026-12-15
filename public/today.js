@@ -32,24 +32,31 @@
   function renderHero() {
     const now = new Date();
     const h = now.getHours();
-    const greeting = h < 5 ? 'up late' : h < 12 ? 'good morning' : h < 18 ? 'good afternoon' : 'good evening';
+    const greeting = h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
     document.getElementById('greeting').textContent = greeting;
-    const date = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toLowerCase();
-    const [weekday, ...rest] = date.split(' ');
-    document.getElementById('todayDate').innerHTML = `<span class="accent">${esc(weekday)}</span> ${esc(rest.join(' '))}`;
+    document.getElementById('todayDate').textContent =
+      now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   }
 
+  const hasAlert = (l) => (Array.isArray(l) ? l : [l]).some((p) => p && typeof p === 'object' && 'alert' in p);
+
+  // Glanceable card: a big number (hero) or the first line as a headline, then one more line.
+  // A line with an alert is always shown. The rest is on the page behind the card.
   function cardInner(c) {
+    const lines = c.lines || [];
+    const top = c.hero
+      ? `<div class="tile-hero"><span class="tile-hero-value">${esc(c.hero.value)}</span>${c.hero.label ? `<span class="tile-hero-label">${esc(c.hero.label)}</span>` : ''}</div>`
+      : lines.length ? `<div class="tile-headline">${line(lines[0])}</div>` : '';
+    const rest = lines.slice(1);
+    const subs = rest.filter((l, i) => i === 0 || hasAlert(l));
     return `
       <div class="tile-head">
-        <span class="tile-status-dot"></span>
+        <span class="tile-status-dot" aria-hidden="true"></span>
         <span class="tile-title">${esc(c.title)}</span>
-        <span class="tile-arrow">${c.external ? '↗' : '→'}</span>
+        <span class="tile-arrow" aria-hidden="true">${c.external ? '↗' : '→'}</span>
       </div>
-      <div class="tile-body">${(c.lines || []).map((l) =>
-        `<div class="tile-stat-line"><span class="bullet">▸</span><span class="value">${line(l)}</span></div>`).join('')}
-      </div>
-      ${c.foot ? `<div class="tile-foot"><span class="prompt">$</span><span>${esc(c.foot)}</span></div>` : ''}`;
+      ${top}
+      ${subs.map((l) => `<div class="tile-sub">${line(l)}</div>`).join('')}`;
   }
 
   function cardHtml(c) {
@@ -79,17 +86,17 @@
     const isLab = area.id === 'lab';
     const attention = isLab && needsAttention(area.cards);
     const folded = isLab && !attention && !labOpenPref();
-    let title = `<div class="section-title" data-area="${esc(area.id)}"><span class="accent">&gt;</span>${esc(area.label)}`;
+    let title = `<h2 class="section-title" data-area="${esc(area.id)}"><span class="label">${esc(area.label)}</span>`;
     if (attention) title += `<span class="attention">· needs attention</span>`;
-    if (isLab && !attention && !folded) title += `<button class="lab-hide" type="button" data-lab-toggle>fold</button>`;
-    title += `</div>`;
+    if (isLab && !attention && !folded) title += `<button class="lab-hide" type="button" data-lab-toggle>Fold</button>`;
+    title += `</h2>`;
     if (folded) {
       const summary = area.cards.map((c) => c.summary).filter(Boolean);
       return `<section class="area" data-area="lab">${title}
         <button class="lab-line" type="button" data-lab-toggle aria-expanded="false">
-          <span class="tile-status-dot"></span>
-          <span class="lab-summary"><strong>all systems up</strong>${summary.length ? ' · ' + summary.map(esc).join(' · ') : ''}</span>
-          <span class="lab-toggle">show ▾</span>
+          <span class="tile-status-dot" aria-hidden="true"></span>
+          <span class="lab-summary"><strong>All systems up</strong>${summary.map(esc).join(' · ')}</span>
+          <span class="lab-toggle">Show lab</span>
         </button>
       </section>`;
     }
@@ -113,7 +120,7 @@
   function render(data) {
     lastData = data;
     if (!data.areas.length) {
-      root.innerHTML = `<div class="today-empty">nothing configured yet. add a block to config.js (see config.example.js).</div>`;
+      root.innerHTML = `<div class="today-empty">Nothing configured yet. Add a block to config.js (see config.example.js).</div>`;
       lastShape = null;
       return;
     }
@@ -133,7 +140,7 @@
       if (area.id === 'lab') {
         const summary = root.querySelector('.lab-line .lab-summary');
         const parts = area.cards.map((c) => c.summary).filter(Boolean);
-        if (summary) summary.innerHTML = `<strong>all systems up</strong>${parts.length ? ' · ' + parts.map(esc).join(' · ') : ''}`;
+        if (summary) summary.innerHTML = `<strong>All systems up</strong>${parts.map(esc).join(' · ')}`;
       }
     }
   }
@@ -148,7 +155,7 @@
       errorShown = false;
     } catch (err) {
       if (!lastData) {
-        root.innerHTML = `<div class="today-error">couldn't reach the dashboard server: ${esc(err.message)}</div>`;
+        root.innerHTML = `<div class="today-error">Couldn't reach the dashboard server: ${esc(err.message)}</div>`;
       } else if (!errorShown) {
         console.warn(`[today] refresh failed: ${err.message}`);
       }

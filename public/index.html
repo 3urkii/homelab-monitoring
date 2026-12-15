@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-style="calm">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -12,256 +12,149 @@
 <meta name="theme-color" content="#282a36">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
 <script>(function(){try{var t=localStorage.getItem('homelab.theme');if(!t||t==='auto'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dracula':'catppuccin-latte';}if(t&&t!=='dracula')document.documentElement.setAttribute('data-theme',t);}catch(e){}}());</script>
 <link rel="stylesheet" href="/theme.css">
 <style>
 body {
   background: var(--bg);
   color: var(--fg);
-  font-family: Rajdhani, "JetBrains Mono", monospace;
+  font-family: var(--font-display);
   min-height: 100vh;
   display: flex; flex-direction: column;
 }
 
 main {
   width: 100%;
-  max-width: 960px;
+  max-width: 1100px;
   margin: 0 auto;
   padding: 1.5rem 1.5rem 1rem;
   display: flex; flex-direction: column; gap: 1.5rem;
 }
 
-.hero {
-  display: flex; flex-direction: column; gap: 0.5rem;
+/* Today is a calm page: flat cards, one big number each, details on the page behind it. */
+.hero { display: flex; flex-direction: column; gap: 0.3rem; }
+.today-date {
+  font-size: 0.75rem; font-weight: 500; color: var(--comment);
+  text-transform: uppercase; letter-spacing: 0.06em;
 }
-.hero-prompt {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 0.8rem;
-  color: var(--comment);
-  letter-spacing: 0.04em;
-}
-.hero-prompt .prompt { color: var(--green); margin-right: 0.5ch; }
-.hero-tagline {
-  font-family: Rajdhani, monospace;
-  font-size: 1.5rem; font-weight: 500;
-  letter-spacing: 0.01em;
-  color: var(--fg);
-}
-.hero-tagline .accent { color: var(--purple); }
+.today-title { font-size: 1.75rem; font-weight: 600; letter-spacing: -0.02em; color: var(--fg); }
 
+#today { display: flex; flex-direction: column; gap: var(--calm-gap, 1.75rem); }
+.area { display: flex; flex-direction: column; gap: 0.6rem; }
 .section-title {
-  font-family: Rajdhani, monospace;
-  font-size: 0.78rem; font-weight: 700; text-transform: uppercase;
-  letter-spacing: 0.14em; color: var(--comment);
-  margin-bottom: 0.75rem;
+  display: flex; align-items: center; gap: 0.5rem;
+  font-size: 0.82rem; font-weight: 500; color: var(--comment);
 }
-.section-title .accent { color: var(--pink); margin-right: 0.5ch; opacity: 0.7; }
+.section-title .label::first-letter { text-transform: uppercase; }
+.section-title .attention { color: var(--red); font-weight: 600; }
 
 .tile-grid {
-  display: grid; gap: 1rem;
+  display: grid; gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
   align-items: stretch;
 }
-
 .tile {
-  position: relative;
-  display: flex; flex-direction: column;
-  min-height: 150px;
-  padding: 1.25rem 1.5rem 1.25rem 1.65rem;
+  display: flex; flex-direction: column; gap: 0.5rem;
+  min-width: 0;
+  padding: 1rem;
   background: var(--surface);
   border: 1px solid var(--current-line);
-  border-radius: 4px;
-  text-decoration: none;
-  color: inherit;
-  transition:
-    border-color 200ms var(--ease-out),
-    background 200ms var(--ease-out),
-    transform 200ms var(--ease-out);
-  animation: tileEntry 380ms var(--ease-out) both;
+  border-radius: var(--radius);
+  color: inherit; text-decoration: none;
+  transition: border-color 160ms var(--ease-out);
+  animation: tileEntry 300ms var(--ease-out) both;
 }
-.tile-grid > .tile:nth-child(2) { animation-delay: 70ms; }
-.tile-grid > .tile:nth-child(3) { animation-delay: 140ms; }
-.tile-grid > .tile:nth-child(n+4) { animation-delay: 210ms; }
-@keyframes tileEntry {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-.tile::before {
-  content: ""; position: absolute; inset-block: 0; left: 0;
-  width: 2px; background: var(--purple); opacity: 0.5;
-  border-radius: 4px 0 0 4px;
-  transition: opacity 200ms var(--ease-out);
-}
-.tile[data-area="me"]::before    { background: var(--green); }
-.tile[data-area="home"]::before  { background: var(--pink); }
-.tile[data-area="learn"]::before { background: var(--orange); }
-.tile[data-area="lab"]::before   { background: var(--cyan); }
-.tile[data-area="me"]    { --accent: var(--green);  --accent-rgb: var(--green-rgb); }
-.tile[data-area="home"]  { --accent: var(--pink);   --accent-rgb: var(--pink-rgb); }
-.tile[data-area="learn"] { --accent: var(--orange); --accent-rgb: var(--orange-rgb); }
-.tile[data-area="lab"]   { --accent: var(--cyan);   --accent-rgb: var(--cyan-rgb); }
-
+@keyframes tileEntry { from { opacity: 0; } to { opacity: 1; } }
+.tile[data-area="me"]    { --accent: var(--green); }
+.tile[data-area="home"]  { --accent: var(--pink); }
+.tile[data-area="learn"] { --accent: var(--orange); }
+.tile[data-area="lab"]   { --accent: var(--cyan); }
 @media (hover: hover) and (pointer: fine) {
-  .tile:hover {
-    border-color: var(--accent, var(--purple));
-    background: rgba(var(--accent-rgb, var(--purple-rgb)), 0.04);
-  }
-  .tile:hover::before { opacity: 1; }
-  .tile:hover .tile-arrow { transform: translateX(3px); color: var(--accent, var(--purple)); }
-  .tile:hover .tile-title { color: var(--accent, var(--purple)); }
+  .tile:hover { border-color: var(--comment); }
+  .tile:hover .tile-arrow { opacity: 1; transform: translateX(2px); }
 }
+.tile:focus-visible, .lab-line:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 
-.tile-head {
-  display: flex; align-items: center; gap: 0.55rem;
-  margin-bottom: 0.85rem;
-}
-.tile-status-dot {
-  width: 7px; height: 7px; border-radius: 50%;
-  background: var(--comment);
-  flex-shrink: 0;
-}
+.tile-head { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.tile-status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--comment); flex-shrink: 0; }
 .tile[data-status="up"] .tile-status-dot       { background: var(--green); }
 .tile[data-status="degraded"] .tile-status-dot { background: var(--yellow); }
 .tile[data-status="down"] .tile-status-dot     { background: var(--red); }
-.tile[data-status="active"] .tile-status-dot   { background: var(--pink); }
-.tile[data-status="idle"] .tile-status-dot     { background: var(--comment); }
+.tile[data-status="active"] .tile-status-dot   { background: var(--accent); }
+.tile-title { flex: 1; min-width: 0; font-size: 0.78rem; color: var(--comment); }
+.tile-title::first-letter { text-transform: uppercase; }
+.tile-arrow { color: var(--comment); font-size: 0.8rem; opacity: 0; transition: opacity 140ms, transform 160ms var(--ease-out); }
 
-.tile-title {
-  font-family: Rajdhani, monospace;
-  font-weight: 700; text-transform: uppercase;
-  letter-spacing: 0.08em; font-size: 1.05rem;
-  color: var(--fg);
-  flex: 1;
-  transition: color 140ms var(--ease-out);
-}
-.tile-arrow {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 0.9rem;
-  color: var(--comment);
-  transition: transform 200ms var(--ease-out), color 140ms var(--ease-out);
-}
-
-.tile-body {
-  flex: 1;
-  display: flex; flex-direction: column; gap: 0.4rem;
-  font-family: "JetBrains Mono", monospace;
-  font-size: 0.78rem;
+.tile-hero {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 0.4rem;
+  font-size: 2rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1;
   color: var(--fg);
 }
-.tile-stat-line {
-  display: flex; align-items: center; gap: 0.45rem;
-  line-height: 1.5;
-  color: var(--comment);
-}
-.tile-stat-line .bullet { color: var(--current-line); }
-.tile-stat-line .value { color: var(--fg); }
-.tile-stat-line .value.dim { color: var(--comment); font-style: italic; }
-.tile-stat-line .value strong { color: var(--accent, var(--purple)); font-weight: 700; }
-.tile-stat-line .value .dim { color: var(--comment); font-style: italic; }
-.tile-stat-line .alert { color: var(--red); }
-
-.tile-foot {
-  margin-top: 0.85rem;
-  font-family: "JetBrains Mono", monospace;
-  font-size: 0.68rem; color: var(--comment);
-  letter-spacing: 0.03em;
-  display: flex; align-items: center; gap: 0.4rem;
-  opacity: 0.7;
-}
-.tile-foot .prompt { color: var(--green); }
-
-.tile.unavailable {
-  opacity: 0.5;
-  pointer-events: none;
-}
-
-footer {
-  padding: 1rem 2rem 1.5rem;
-  text-align: center;
-  font-family: "JetBrains Mono", monospace;
-  font-size: 0.7rem; color: var(--comment);
-  opacity: 0.7;
-}
-footer .prompt { color: var(--green); margin-right: 0.5ch; }
-
-
-#today { display: flex; flex-direction: column; gap: 1.75rem; }
-.area { display: flex; flex-direction: column; }
-.section-title[data-area="me"] .accent    { color: var(--green); }
-.section-title[data-area="home"] .accent  { color: var(--pink); }
-.section-title[data-area="learn"] .accent { color: var(--orange); }
-.section-title[data-area="lab"] .accent   { color: var(--cyan); }
-.section-title .attention { color: var(--red); margin-left: 0.6ch; letter-spacing: 0.08em; }
+.tile[data-status="active"] .tile-hero-value { color: var(--accent); }
+.tile-hero-label { font-size: 0.85rem; font-weight: 500; letter-spacing: 0; color: var(--comment); }
+.tile-headline { font-size: 1.15rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; color: var(--fg); }
+.tile-headline strong { font-weight: 600; }
+.tile-sub { font-size: 0.78rem; line-height: 1.45; color: var(--comment); overflow-wrap: anywhere; }
+.tile-sub strong { color: var(--fg); font-weight: 500; }
+.tile .dim { color: var(--comment); }
+.tile-headline .dim { font-weight: 500; }
+.tile .alert { color: var(--red); font-weight: 500; }
 
 /* The lab folds into one line while everything there is fine. */
 .lab-line {
-  display: flex; align-items: center; gap: 0.6rem;
-  width: 100%;
-  padding: 0.8rem 1.1rem 0.8rem 1.25rem;
+  display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;
+  width: 100%; min-height: 44px;
+  padding: 0.7rem 0.9rem;
   background: var(--surface);
   border: 1px solid var(--current-line);
-  border-radius: 4px;
+  border-radius: var(--radius);
   color: var(--fg);
-  font-family: "JetBrains Mono", monospace;
-  font-size: 0.78rem;
+  font: inherit; font-size: 0.85rem;
   text-align: left;
   cursor: pointer;
-  transition: border-color 200ms var(--ease-out);
 }
-.lab-line .tile-status-dot { background: var(--green); }
+.lab-line .tile-status-dot { background: var(--cyan); }
 .lab-line .lab-summary { flex: 1; min-width: 0; color: var(--comment); }
-.lab-line .lab-summary strong { color: var(--fg); font-weight: 700; }
-.lab-line .lab-toggle { color: var(--comment); font-size: 0.7rem; white-space: nowrap; }
-@media (hover: hover) and (pointer: fine) {
-  .lab-line:hover { border-color: var(--cyan); }
-  .lab-line:hover .lab-toggle { color: var(--cyan); }
-}
+.lab-line .lab-summary strong { color: var(--fg); font-weight: 500; margin-right: 0.4rem; }
+.lab-line .lab-toggle { color: var(--purple); font-size: 0.8rem; font-weight: 500; white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) { .lab-line:hover { border-color: var(--comment); } }
 .lab-hide {
-  margin-left: auto; border: 0; background: transparent; cursor: pointer;
-  font-family: "JetBrains Mono", monospace; font-size: 0.68rem; color: var(--comment);
-  text-transform: none; letter-spacing: 0.02em;
-}
-.lab-hide:hover { color: var(--cyan); }
-.section-title { display: flex; align-items: center; }
-
-.today-error {
-  font-family: "JetBrains Mono", monospace; font-size: 0.78rem; color: var(--red);
-}
-.today-empty {
-  font-family: "JetBrains Mono", monospace; font-size: 0.78rem; color: var(--comment);
+  margin-left: auto; min-height: 32px; padding: 0 0.25rem;
+  border: 0; background: transparent; cursor: pointer;
+  font: inherit; font-size: 0.8rem; color: var(--purple);
 }
 
-/* Narrow screens (phone, folded Duo cover screen): every tile above the fold.
-   One-row header, no decorative hero, compact tiles with the foot line in the head row. */
+.today-error { font-size: 0.85rem; color: var(--red); }
+.today-empty { font-size: 0.85rem; color: var(--comment); }
+
+footer { padding: 1rem 2rem 1.5rem; text-align: center; font-size: 0.75rem; color: var(--comment); }
+.clock .prompt { display: none; }
+
+@media (min-width: 1000px) { main { padding: 2.5rem 3rem 1.5rem; } }
+
+/* Narrow screens (phone, folded Duo cover screen): two cards a row, smaller numbers. */
 @media (max-width: 520px) {
-  main { padding-top: 0.9rem; gap: 0.75rem; }
+  main { padding-top: 1rem; gap: 1rem; }
   .page-header { gap: 0.5rem; }
   .brand { font-size: 1.15rem; flex: 0 1 auto; margin-right: auto; }
   .header-chrome { flex-wrap: nowrap; gap: 0.4rem; flex: none; }
-  .hero { display: none; }
-  .section-title { margin-bottom: 0.5rem; }
-  .tile-grid { gap: 0.85rem; }
-  .tile {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: 0.75rem;
-    min-height: 0;
-    padding: 1rem 1.25rem 1.05rem 1.4rem;
-  }
-  .tile-head { grid-column: 1; grid-row: 1; margin-bottom: 0.6rem; min-width: 0; }
+  .today-title { font-size: 1.5rem; }
+  .tile-grid { gap: 0.6rem; }
+  .tile { padding: 0.85rem; }
+  .tile-hero { font-size: 1.6rem; }
+  .tile-headline { font-size: 1rem; }
   .tile-arrow { display: none; }
-  .tile-foot { grid-column: 2; grid-row: 1; margin: 0 0 0.6rem; justify-self: end; white-space: nowrap; }
-  .tile-body { grid-column: 1 / -1; grid-row: 2; gap: 0.3rem; }
-  .tile-title { font-size: 1rem; }
+  footer { display: none; }
 }
-/* Cover-screen widths: drop the brackets so brand + chips share one row; below ~340px the chips wrap. */
+/* Cover-screen widths: brand + chips share one row; below ~340px the chips wrap. */
 @media (max-width: 400px) {
   body .page-header { padding-left: max(0.6rem, var(--safe-left)); padding-right: max(0.6rem, var(--safe-right)); }
   .brand { font-size: 1rem; }
-  .brand .bracket { display: none; }
   .header-chrome { gap: 0.3rem; }
 }
+/* Short windows (cover screen in landscape): no greeting, so the cards start at the top. */
+@media (max-height: 480px) { .hero { display: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .tile,
@@ -327,10 +220,10 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
 </div>
 <main>
   <section class="hero">
-    <div class="hero-prompt"><span class="prompt">$</span><span id="greeting">welcome home</span></div>
-    <div class="hero-tagline" id="todayDate">today</div>
+    <p class="today-date" id="todayDate">today</p>
+    <h1 class="today-title" id="greeting">Welcome home</h1>
   </section>
-  <div id="today" aria-live="polite"><div class="today-empty">loading today…</div></div>
+  <div id="today" aria-live="polite"><div class="today-empty">Loading today…</div></div>
 </main>
 <dialog class="tv-remote-sheet cam-sheet" id="camFeed" aria-label="camera feed">
   <div class="sheet-glow" aria-hidden="true"></div>
@@ -369,7 +262,7 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
     <div class="tv-shortcut-grid" data-tv-shortcuts></div>
   </div>
 </dialog>
-<footer><span class="prompt">$</span>burkii.home — home, health and homelab</footer>
+<footer>burkii.home · home, health and homelab</footer>
 <script src="/today.js"></script>
 </body>
 </html>
