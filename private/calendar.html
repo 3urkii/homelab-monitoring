@@ -120,8 +120,30 @@ main { max-width: 860px; margin: 0 auto; padding: 1.25rem max(1rem, env(safe-are
 
   let from = midnight(new Date());
   let data = null;
+  // Hidden calendars live on the server, so the choice applies on every device and on Today.
+  // HIDDEN_KEY is the old per-browser list: uploaded once if the server has none, then removed.
   let hidden = new Set();
-  try { hidden = new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]')); } catch { /* ignore */ }
+  function localHidden() {
+    try { return JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]'); } catch { return []; }
+  }
+  async function saveHidden(names) {
+    const r = await fetch('/api/calendar/hidden', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hidden: names }),
+    });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
+    return (await r.json()).hidden;
+  }
+  async function loadHidden() {
+    const r = await fetch('/api/calendar/hidden', { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status === 403 ? 'not allowed' : `HTTP ${r.status}`);
+    let names = (await r.json()).hidden;
+    const local = localHidden();
+    if (!names.length && local.length) names = await saveHidden(local);
+    try { localStorage.removeItem(HIDDEN_KEY); } catch { /* private mode */ }
+    return names;
+  }
 
   function renderLegend() {
     $('legend').innerHTML = (data?.calendars || []).map((c) => `
@@ -243,11 +265,15 @@ main { max-width: 860px; margin: 0 auto; padding: 1.25rem max(1rem, env(safe-are
     const start = from.getTime();
     const end = addDays(from, SPAN_DAYS).getTime();
     try {
-      const r = await fetch(`/api/calendar/events?start=${start}&end=${end}`, { cache: 'no-store' });
+      const [r, names] = await Promise.all([
+        fetch(`/api/calendar/events?start=${start}&end=${end}`, { cache: 'no-store' }),
+        loadHidden(),
+      ]);
       if (!r.ok) throw new Error(r.status === 403 ? 'not allowed' : `HTTP ${r.status}`);
       const json = await r.json();
       if (seq !== loadSeq) return;
       data = json;
+      hidden = new Set(names);
       $('notice').hidden = true;
       render();
     } catch (err) {
@@ -258,13 +284,24 @@ main { max-width: 860px; margin: 0 auto; padding: 1.25rem max(1rem, env(safe-are
     }
   }
 
-  $('legend').addEventListener('click', (e) => {
+  // A toggle redraws once the server has saved it; on failure nothing changes.
+  $('legend').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-cal]');
-    if (!b) return;
+    if (!b || b.disabled) return;
     const name = b.dataset.cal;
-    if (hidden.has(name)) hidden.delete(name); else hidden.add(name);
-    try { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...hidden])); } catch { /* private mode */ }
-    render();
+    const next = new Set(hidden);
+    if (next.has(name)) next.delete(name); else next.add(name);
+    b.disabled = true;
+    try {
+      hidden = new Set(await saveHidden([...next]));
+      $('notice').hidden = true;
+      render();
+    } catch (err) {
+      b.disabled = false;
+      $('notice').hidden = false;
+      $('notice').className = 'notice error';
+      $('notice').textContent = `Couldn't save which calendars are hidden: ${err.message}`;
+    }
   });
   $('prev').addEventListener('click', () => { from = addDays(from, -SPAN_DAYS); load(); });
   $('next').addEventListener('click', () => { from = addDays(from, SPAN_DAYS); load(); });
