@@ -8,10 +8,10 @@
  *
  * Two styles, set per page on <html data-style="…">:
  *   terminal  the lab (monitoring, minecraft): theme palette, mono, CRT, glows.
- *   calm      today, me, home, learn: the flat style below ("Calm style").
- *             Light under a light theme, dark under any dark one.
- * Tune the calm style with the --calm-* tokens; every calm colour, radius and
- * spacing reads from them.
+ *   calm      today, me, home, learn: the flat style below ("Calm style"),
+ *             in the theme's own colours.
+ * Tune the calm style with the --calm-* tokens; colours come from the theme
+ * blocks above, so a new theme restyles both styles.
  */
 
 /* ---------- Global reset ---------- */
@@ -156,9 +156,9 @@
 /* ============================================================
    Calm style: flat and minimal
    ------------------------------------------------------------
-   Pages with <html data-style="calm">. Thin borders, no shadows,
-   no scanlines or glows, Inter, muted area colours. The tokens
-   below are the knobs: change them here to restyle every calm page.
+   Pages with <html data-style="calm">. The theme's colours, in a
+   flat shape: thin borders, no shadows, no scanlines or glows,
+   Inter. The tokens below are the knobs for the shape.
    ============================================================ */
 html[data-style="calm"] {
   --calm-radius: 8px;      /* cards, buttons, inputs */
@@ -169,53 +169,6 @@ html[data-style="calm"] {
   --radius: var(--calm-radius);
   --glow-strength: 0;
   --scanline-color: transparent;
-
-  /* dark flat (any dark theme) */
-  --bg: #16181d;
-  --bg-alt: #121418;
-  --surface: #1e2026;
-  --current-line: #2e323b;
-  --fg: #ecedef;
-  --comment: #9aa0ac;
-  --green:  #5cc68a;
-  --yellow: #e3c26a;
-  --orange: #e69a5c;
-  --red:    #ef6b6b;
-  --pink:   #e07bb0;
-  --purple: #9da8f5;
-  --cyan:   #5fbfd0;
-  --green-rgb:  92,198,138;
-  --yellow-rgb: 227,194,106;
-  --orange-rgb: 230,154,92;
-  --red-rgb:    239,107,107;
-  --pink-rgb:   224,123,176;
-  --purple-rgb: 157,168,245;
-  --cyan-rgb:   95,191,208;
-  color-scheme: dark;
-}
-/* light flat (light themes) */
-html[data-style="calm"][data-theme="catppuccin-latte"] {
-  --bg: #fafafb;
-  --bg-alt: #f3f4f6;
-  --surface: #ffffff;
-  --current-line: #e4e6ea;
-  --fg: #16181d;
-  --comment: #5f6470;
-  --green:  #2f855a;
-  --yellow: #b7791f;
-  --orange: #c05621;
-  --red:    #c53030;
-  --pink:   #b83280;
-  --purple: #4c51bf;
-  --cyan:   #2c7a8c;
-  --green-rgb:  47,133,90;
-  --yellow-rgb: 183,121,31;
-  --orange-rgb: 192,86,33;
-  --red-rgb:    197,48,48;
-  --pink-rgb:   184,50,128;
-  --purple-rgb: 76,81,191;
-  --cyan-rgb:   44,122,140;
-  color-scheme: light;
 }
 html[data-style="calm"] body { font-variant-numeric: tabular-nums; }
 html[data-style="calm"] .page-header { background: var(--surface); }

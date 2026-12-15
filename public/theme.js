@@ -18,13 +18,10 @@
   const THEMES = [
     { id: 'auto',              label: 'auto (system)' },
     { id: 'dracula',           label: 'dracula',          themeColor: '#282a36' },
-    { id: 'catppuccin-latte',  label: 'catppuccin-latte', themeColor: '#e6e9ef', light: true },
+    { id: 'catppuccin-latte',  label: 'catppuccin-latte', themeColor: '#e6e9ef' },
     { id: 'nord',              label: 'nord',             themeColor: '#2e3440' },
     { id: 'tokyo-night',       label: 'tokyo-night',      themeColor: '#1a1b26' },
   ];
-  // Calm pages (<html data-style="calm">) draw the flat style instead of the
-  // theme's palette: light under a light theme, dark under the others.
-  const CALM_COLOR = { light: '#ffffff', dark: '#1e2026' };
 
   const darkMQ = (typeof window !== 'undefined' && window.matchMedia)
     ? window.matchMedia('(prefers-color-scheme: dark)')
@@ -54,9 +51,7 @@
       document.documentElement.setAttribute('data-theme', concreteId);
     }
     const meta = document.querySelector('meta[name="theme-color"]');
-    const calm = document.documentElement.dataset.style === 'calm';
-    const color = calm ? (concrete.light ? CALM_COLOR.light : CALM_COLOR.dark) : concrete.themeColor;
-    if (meta && color) meta.setAttribute('content', color);
+    if (meta && concrete.themeColor) meta.setAttribute('content', concrete.themeColor);
     storeTheme(requested);
     return requested;
   }
