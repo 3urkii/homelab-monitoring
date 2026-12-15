@@ -1,0 +1,21 @@
+#!/bin/sh
+# Forced command for the calendar-push SSH key: upload into .incoming, or commit.
+# Install: /usr/local/bin/calendar-push-receive (755); see mac/README.md.
+set -eu
+SRV=/srv/calendar
+IN=$SRV/.incoming
+case "${SSH_ORIGINAL_COMMAND:-}" in
+  "rsync --server"*)
+    exec rrsync -wo "$IN"
+    ;;
+  commit)
+    [ -s "$IN/events.json" ] || { echo "missing events.json" >&2; exit 1; }
+    chmod 640 "$IN/events.json"
+    mv -f "$IN/events.json" "$SRV/events.json"
+    echo ok
+    ;;
+  *)
+    echo "denied" >&2
+    exit 1
+    ;;
+esac
