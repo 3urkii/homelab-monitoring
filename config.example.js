@@ -152,9 +152,13 @@ module.exports = {
   // iPhone home screen). Sets and food entries are stored in SQLite on this host.
   // - dbPath: optional, defaults to data/fitness.db.
   // - cfAccessEmails: optional, same meaning as in the oura block.
+  // - barcodeLookup: optional, default true. Scanned barcodes not yet in "my foods" are looked
+  //   up on Open Food Facts (world.openfoodfacts.org); only the barcode number is sent.
+  //   Set false to keep the page fully offline (you then enter label values by hand).
   // fitness: {
   //   // dbPath: "/opt/homelab-monitoring/data/fitness.db",
   //   // cfAccessEmails: ["you@example.com"],
+  //   // barcodeLookup: true,
   // },
 
   // Weather widget on the landing page. Powered by Open-Meteo (no API key).

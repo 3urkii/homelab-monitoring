@@ -116,6 +116,20 @@ label { display: grid; gap: 0.25rem; font-size: 0.78rem; font-weight: 700; text-
 .bar.over i { background: var(--red); } .bar.over .p { color: var(--red); }
 .bar.limit i { background: var(--comment); }
 
+.edgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.6rem; }
+.edgrid .unit { text-transform: none; letter-spacing: 0; }
+.edgrid label small { text-transform: none; letter-spacing: 0; font-weight: 400; font-family: "JetBrains Mono", monospace; font-size: 0.68rem; }
+.edgrid label.warn small { color: var(--orange); }
+.edgrid label.warn input { border-color: var(--orange); }
+.edgrid label.miss small { color: var(--comment); }
+.check { display: flex; align-items: center; gap: 0.6rem; text-transform: none; letter-spacing: 0; font-size: 1rem; color: var(--fg); font-weight: 500; min-height: 44px; }
+.check input { width: 22px; height: 22px; min-height: 0; }
+.check[hidden] { display: none; }
+.res .grp { padding: 0.35rem 0.75rem; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--comment); background: var(--surface); border-bottom: 1px solid var(--current-line); }
+.res button .mine { color: var(--pink); }
+.myf { display: flex; align-items: center; gap: 0.6rem; border-bottom: 1px dashed var(--current-line); padding: 0.2rem 0; }
+.myf span { flex: 1; line-height: 1.25; }
+.myf small { display: block; font-family: "JetBrains Mono", monospace; font-size: 0.7rem; color: var(--comment); }
 .toast { position: fixed; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--surface); border: 1px solid var(--current-line); border-radius: 8px; padding: 0.4rem 0.4rem 0.4rem 1rem; display: flex; gap: 0.8rem; align-items: center; z-index: 50; font-family: "JetBrains Mono", monospace; font-size: 0.85rem; max-width: calc(100vw - 2rem); }
 .toast[hidden] { display: none; }
 </style>
@@ -179,8 +193,15 @@ label { display: grid; gap: 0.25rem; font-size: 0.78rem; font-weight: 700; text-
   <div class="view" id="v-food" hidden>
     <div class="datebar"><span class="day" id="fd-day"></span><button id="fd-prev" aria-label="previous day">&lsaquo;</button><input type="date" id="fd-pick" style="width:auto"><button id="fd-next" aria-label="next day">&rsaquo;</button><button id="fd-today">today</button></div>
     <div class="split">
-      <div class="panel">
-        <label>search usda foods<input id="f-q" type="search" placeholder="spinach raw, oats, salmon" autocomplete="off"></label>
+      <div class="panel" id="f-panel">
+        <label>search my foods and usda<input id="f-q" type="search" placeholder="skyr, peanut butter, oats" autocomplete="off"></label>
+        <div class="actions"><button type="button" id="f-scan">scan barcode</button><button type="button" id="f-new">new food</button></div>
+        <input type="file" id="f-cam" accept="image/*" capture="environment" hidden>
+        <div id="f-scanbox" class="form" hidden>
+          <div class="w6 notes" id="f-scanmsg"></div>
+          <label class="w4">barcode number<input id="f-code" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="digits under the bars"></label>
+          <div class="w2" style="display:flex;align-items:end"><button type="button" id="f-lookup" style="width:100%">look up</button></div>
+        </div>
         <div id="f-load" class="notes">loading food table…<div class="prog"><i id="f-prog"></i></div></div>
         <div class="chips" id="f-recent" aria-label="recent foods"></div>
         <div class="res" id="f-res" hidden></div>
@@ -189,7 +210,7 @@ label { display: grid; gap: 0.25rem; font-size: 0.78rem; font-weight: 700; text-
           <label class="w2">amount<input id="f-qty" type="number" inputmode="decimal" min="0" step="any" value="1"></label>
           <label class="w4">unit<select id="f-unit"></select></label>
           <div class="w6 notes" id="f-prev"></div>
-          <div class="w6 actions"><button class="pri" type="submit">add to day</button><button type="button" id="f-cancel">cancel</button></div>
+          <div class="w6 actions"><button class="pri" type="submit">add to day</button><button type="button" id="f-save">save to my foods</button><button type="button" id="f-cancel">cancel</button></div>
         </form>
       </div>
       <section class="panel">
@@ -198,6 +219,28 @@ label { display: grid; gap: 0.25rem; font-size: 0.78rem; font-weight: 700; text-
         <div class="totals" id="f-tot"></div>
       </section>
     </div>
+
+    <form class="panel" id="ed" hidden autocomplete="off">
+      <div class="section-title"><span class="grow"><span class="accent">&gt;</span><span id="ed-title">new food</span></span><span class="notes" id="ed-src"></span></div>
+      <p class="notes" id="ed-intro"></p>
+      <div class="form">
+        <label class="w4">name<input id="ed-name" required placeholder="Skyr, plain"></label>
+        <label class="w2">brand<input id="ed-brand" placeholder="optional"></label>
+        <label class="w2">serving size, g<input id="ed-sg" type="number" inputmode="decimal" min="0.1" step="any" required></label>
+        <label class="w2">serving name<input id="ed-sl" placeholder="1 cup, 1 bar"></label>
+        <label class="w2">barcode<input id="ed-code" inputmode="numeric" placeholder="optional"></label>
+      </div>
+      <div class="section-title" style="margin-top:0.4rem"><span>per serving, as on the label</span></div>
+      <div class="edgrid" id="ed-fields"></div>
+      <p class="notes" id="ed-energy"></p>
+      <div class="section-title" style="margin-top:0.4rem"><span>fill other vitamins and minerals from a similar usda food</span></div>
+      <p class="notes" id="ed-base"></p>
+      <div class="form"><label class="w6">search usda<input id="ed-bq" type="search" placeholder="e.g. yogurt greek plain nonfat"></label></div>
+      <div class="res" id="ed-bres" hidden></div>
+      <label class="check" id="ed-okwrap"><input type="checkbox" id="ed-ok"> I checked these values against the package label</label>
+      <div class="actions"><button class="pri" type="submit" id="ed-saveb">save food</button><button type="button" id="ed-cancel">cancel</button><button type="button" class="ghost" id="ed-del" hidden>delete this food</button></div>
+      <p class="notes" id="ed-msg"></p>
+    </form>
   </div>
 
   <!-- gaps -->
@@ -224,12 +267,16 @@ label { display: grid; gap: 0.25rem; font-size: 0.78rem; font-weight: 700; text-
 
   <!-- data -->
   <div class="view" id="v-data" hidden>
-    <p class="notes">The log is stored in SQLite on this host (data/fitness.db by default), so it is covered by the dashboard LXC's backups. Nothing here leaves the homelab.</p>
+    <p class="notes">The log is stored in SQLite on this host (data/fitness.db by default), so it is covered by the dashboard LXC's backups. Nothing here leaves the homelab, except a scanned barcode number when it is looked up on Open Food Facts.</p>
     <div class="cards" id="d-stats"></div>
     <div class="split">
       <section class="panel">
         <div class="section-title"><span><span class="accent">&gt;</span>export</span></div>
         <div class="actions"><a class="btn pri" href="/api/fitness/export" download="fitness-log.json">json backup</a><button id="x-sets">sets csv</button><button id="x-foods">food csv</button></div>
+      </section>
+      <section class="panel">
+        <div class="section-title"><span><span class="accent">&gt;</span>my foods</span></div>
+        <div id="d-my"></div>
       </section>
       <section class="panel">
         <div class="section-title"><span><span class="accent">&gt;</span>import</span></div>
@@ -296,7 +343,7 @@ async function save(method, url, body) {
 async function load() {
   try {
     const out = await api("GET", "/api/fitness/log");
-    days = out.days || {}; prof = { ...prof, ...(out.profile || {}) };
+    days = out.days || {}; prof = { ...prof, ...(out.profile || {}) }; myFoods = Array.isArray(out.myFoods) ? out.myFoods : [];
     loaded = true; chipIdle(); renderAll();
   } catch (e) { chip("old", "can't reach the log: " + e.message); }
 }
@@ -405,7 +452,7 @@ for (const w of ["tr", "fd"]) {
 }
 
 // ---------- food ----------
-let FOODS = null, sel = null;
+let FOODS = null, FOOD_BY_ID = new Map(), MAX100 = null, sel = null, myFoods = [];
 async function loadFoods() {
   try {
     const r = await fetch("/fitness/foods.json", { credentials: "same-origin" });
@@ -414,34 +461,64 @@ async function loadFoods() {
     for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); got += value.length; $("f-prog").style.width = Math.min(99, (got / est) * 100) + "%"; }
     const txt = new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
     FOODS = JSON.parse(txt).map((f) => ({ id: f[0], name: f[1], grp: f[2], n: f[3], m: f[4], lc: f[1].toLowerCase() }));
-    $("f-load").hidden = true; doSearch();
-  } catch (e) { $("f-load").textContent = "food table didn't load (" + e.message + "). reload to try again."; }
+    FOOD_BY_ID = new Map(FOODS.map((f) => [f.id, f]));
+    // highest per-100 g value of each nutrient across the USDA table: a label value far above it is suspect
+    MAX100 = NUT.map((_, i) => FOODS.reduce((a, f) => Math.max(a, f.n[i] || 0), 0));
+    $("f-load").hidden = true; doSearch(); if (!$("ed").hidden) edCheck();
+  } catch (e) { $("f-load").textContent = "food table didn't load (" + e.message + "). reload to try again. saved foods still work."; }
+}
+// A food you can log: a USDA food, or one of "my foods" (fid my:<id>, one measure: its serving).
+function srcOf(fid) {
+  if (fid.startsWith("my:")) {
+    const f = myFoods.find((x) => "my:" + x.id === fid); if (!f) return null;
+    return { id: fid, name: f.name + (f.brand ? " (" + f.brand + ")" : ""), n: f.n, m: [[f.servingLabel || "serving", f.servingG]], my: f };
+  }
+  return FOOD_BY_ID.get(fid) || null;
 }
 function recentFoods() { const m = new Map(); for (const d of Object.keys(days).sort().reverse()) for (const f of [...days[d].foods].reverse()) if (!m.has(f.fid)) m.set(f.fid, f); return [...m.values()]; }
+// Plain foods before snacks, sweets, baked goods, fast food and mixed dishes, unless the search asks for them.
+const SIDE_GROUPS = [8, 18, 19, 21, 22, 25, 35, 36];
+// special versions rank after the standard one unless asked for
+const VARIANT = /\b(reduced|low|lite|light|fortified|omega|imitation|commodity|substitute|dietetic|sugar free)\b/;
+function rankUsda(q, rec) {
+  const toks = q.split(/[\s,]+/).filter(Boolean); if (!toks.length || !FOODS) return [];
+  const hits = FOODS.filter((f) => toks.every((t) => f.lc.includes(t)));
+  const score = (f) => (rec && rec.has(f.id) ? 0 : 1e4) + (f.lc.startsWith(q) ? 0 : f.lc.startsWith(toks[0]) ? 800 : 3000)
+    + (SIDE_GROUPS.includes(f.grp) ? 2500 : 0) + (/[A-Z]{3,}/.test(f.name) ? 600 : 0) + (VARIANT.test(f.lc) && !VARIANT.test(q) ? 400 : 0) + (f.lc.includes("raw") ? 0 : 100) + f.name.length * 3;
+  return hits.sort((a, b) => score(a) - score(b));
+}
+function myMatches(q) {
+  const toks = q.split(/[\s,]+/).filter(Boolean);
+  return myFoods.filter((f) => { const s = (f.name + " " + f.brand).toLowerCase(); return toks.every((t) => s.includes(t)); });
+}
+const resBtn = (fid, name, sub, mine) => `<button type="button" data-fid="${esc(fid)}">${mine ? '<span class="mine">★ </span>' : ""}${esc(name)}<small>${esc(sub)}</small></button>`;
 function doSearch() {
   const q = $("f-q").value.toLowerCase().trim(); const res = $("f-res");
-  if (!q || !FOODS) { res.hidden = true; return; }
-  const toks = q.split(/[\s,]+/).filter(Boolean); const rec = new Set(recentFoods().map((f) => f.fid));
-  const hits = FOODS.filter((f) => toks.every((t) => f.lc.includes(t)));
-  // recent first, then names starting with the first word, raw/plain foods, shorter names; restaurant and mixed dishes last
-  const score = (f) => (rec.has(f.id) ? 0 : 1e4) + (f.lc.startsWith(toks[0]) ? 0 : 2000) + ([21, 22, 25, 35, 36].includes(f.grp) ? 1500 : 0) + (f.lc.includes("raw") ? 0 : 200) + f.name.length * 3;
-  hits.sort((a, b) => score(a) - score(b));
-  res.hidden = false;
-  res.innerHTML = hits.length ? hits.slice(0, 40).map((f) => `<button type="button" data-fid="${esc(f.id)}">${esc(f.name)}<small>${num(f.n[0], 0)} kcal · ${num(f.n[1])} g protein per 100 g</small></button>`).join("") + (hits.length > 40 ? `<div class="notes" style="padding:0.5rem 0.75rem">${hits.length - 40} more. add a word to narrow it down.</div>` : "") : `<div class="notes" style="padding:0.75rem">no match. try fewer or simpler words, like “chicken breast” or “lentils”.</div>`;
+  if (!q) { res.hidden = true; return; }
+  const mine = myMatches(q);
+  const usda = rankUsda(q, new Set(recentFoods().map((f) => f.fid)));
+  let h = "";
+  if (mine.length) h += `<div class="grp">my foods</div>` + mine.map((f) => resBtn("my:" + f.id, f.name + (f.brand ? " (" + f.brand + ")" : ""), `${num((f.n[0] || 0) * f.servingG / 100, 0)} kcal · ${num((f.n[1] || 0) * f.servingG / 100)} g protein per ${f.servingLabel || num(f.servingG) + " g"}`, true)).join("");
+  if (FOODS) {
+    if (usda.length) h += (mine.length ? `<div class="grp">usda</div>` : "") + usda.slice(0, 30).map((f) => resBtn(f.id, f.name, `${num(f.n[0], 0)} kcal · ${num(f.n[1])} g protein per 100 g`)).join("") + (usda.length > 30 ? `<div class="notes" style="padding:0.5rem 0.75rem">${usda.length - 30} more. add a word to narrow it down.</div>` : "");
+  }
+  if (!h) h = `<div class="notes" style="padding:0.75rem">no match. try simpler words, scan the barcode, or add it with “new food”.</div>`;
+  res.hidden = false; res.innerHTML = h;
 }
 let sT = null; $("f-q").addEventListener("input", () => { clearTimeout(sT); sT = setTimeout(doSearch, 120); });
 function pickFood(fid, last) {
-  const f = FOODS?.find((x) => x.id === fid); if (!f) return; sel = f;
+  const f = srcOf(fid); if (!f) return; sel = f;
   $("f-name").textContent = f.name;
-  $("f-unit").innerHTML = `<option value="g">grams</option>` + f.m.map((m, i) => `<option value="${i}">${esc(m[0])} (${num(m[1])} g)</option>`).join("");
+  $("f-unit").innerHTML = f.m.map((m, i) => `<option value="${i}">${esc(m[0])} (${num(m[1])} g)</option>`).join("") + `<option value="g">grams</option>`;
   if (last && (last.unit === "g" || f.m[+last.unit])) { $("f-unit").value = last.unit; $("f-qty").value = last.qty; }
   else { $("f-unit").value = f.m.length ? "0" : "g"; $("f-qty").value = f.m.length ? 1 : 100; }
+  $("f-save").hidden = !!f.my;
   $("f-add").hidden = false; $("f-res").hidden = true; prevFood(); $("f-qty").focus(); $("f-qty").select();
 }
 $("f-res").addEventListener("click", (e) => { const b = e.target.closest("button[data-fid]"); if (b) pickFood(b.dataset.fid); });
 $("f-recent").addEventListener("click", (e) => { const b = e.target.closest("button[data-fid]"); if (b) pickFood(b.dataset.fid, recentFoods().find((f) => f.fid === b.dataset.fid)); });
 function grams() { const q = parseFloat($("f-qty").value) || 0; const u = $("f-unit").value; return u === "g" ? q : q * sel.m[+u][1]; }
-function prevFood() { if (!sel) return; const g = grams(), n = sel.n; $("f-prev").textContent = `${num(g)} g · ${num((n[0] * g) / 100, 0)} kcal · ${num((n[1] * g) / 100)} g protein · ${num((n[3] * g) / 100)} g carbs · ${num((n[2] * g) / 100)} g fat`; }
+function prevFood() { if (!sel) return; const g = grams(), n = sel.n, v = (i) => ((n[i] || 0) * g) / 100; $("f-prev").textContent = `${num(g)} g · ${num(v(0), 0)} kcal · ${num(v(1))} g protein · ${num(v(3))} g carbs · ${num(v(2))} g fat`; }
 $("f-qty").addEventListener("input", prevFood); $("f-unit").addEventListener("change", prevFood);
 $("f-cancel").addEventListener("click", () => { $("f-add").hidden = true; sel = null; });
 $("f-add").addEventListener("submit", (e) => {
@@ -450,6 +527,10 @@ $("f-add").addEventListener("submit", (e) => {
   const food = { id: uid(), t: Date.now(), fid: sel.id, name: sel.name, g: Math.round(g * 10) / 10, qty, unit, label: unit === "g" ? num(g) + " g" : num(qty) + " × " + sel.m[+unit][0], n: sel.n.map((v) => (v == null ? null : Math.round(((v * g) / 100) * 1e4) / 1e4)) };
   const date = fdDate; dayOf(date).foods.push(food); renderFood(); save("POST", "/api/fitness/foods", { day: date, food });
   $("f-add").hidden = true; $("f-q").value = ""; sel = null; doSearch(); $("f-q").focus();
+});
+$("f-save").addEventListener("click", () => {
+  if (!sel || sel.my) return; const g = grams() || 100; const u = $("f-unit").value; const qty = parseFloat($("f-qty").value) || 1;
+  openEditor({ source: "usda", name: sel.name, base: sel.id, servingG: Math.round(g * 10) / 10, servingLabel: u === "g" ? num(g) + " g" : (qty === 1 ? "" : num(qty) + " × ") + sel.m[+u][0], n: sel.n.slice(), label: [] });
 });
 $("foods").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-del]"); if (!b) return;
@@ -463,8 +544,147 @@ function renderFood() {
   $("foods").innerHTML = fs.length ? fs.map((f) => `<div class="row"><span class="d" style="color:var(--fg)">${esc(f.name)}<small style="color:var(--comment)">${esc(f.label)} · ${num(f.g)} g</small></span><span class="k">${num(f.n[0], 0)} kcal</span><button class="ghost" data-del="${esc(f.id)}" aria-label="remove food">remove</button></div>`).join("") : `<div class="notice">${loaded ? `nothing logged ${fdDate === today() ? "yet today" : "this day"}. for a gap check, log everything you eat on a few typical days.` : "loading…"}</div>`;
   const tot = (i) => fs.reduce((a, f) => a + (f.n[i] || 0), 0);
   $("f-tot").innerHTML = fs.length ? [[0, "kcal"], [1, "g protein"], [3, "g carbs"], [2, "g fat"], [4, "g fiber"]].map(([i, u]) => `<span><b>${num(tot(i), 0)}</b>${u}</span>`).join("") : "";
-  $("f-recent").innerHTML = recentFoods().slice(0, 8).map((f) => `<button type="button" data-fid="${esc(f.fid)}" title="${esc(f.name)}">${esc(f.name.length > 28 ? f.name.slice(0, 26) + "…" : f.name)}</button>`).join("");
+  // my foods you haven't logged yet come after recent ones, so a freshly scanned food is one tap away
+  const rec = recentFoods().filter((f) => !f.fid.startsWith("my:") || srcOf(f.fid));
+  const seen = new Set(rec.map((f) => f.fid)); const extra = myFoods.filter((f) => !seen.has("my:" + f.id)).map((f) => ({ fid: "my:" + f.id, name: f.name }));
+  $("f-recent").innerHTML = [...rec.slice(0, 8), ...extra].slice(0, 10).map((f) => `<button type="button" data-fid="${esc(f.fid)}" title="${esc(f.name)}">${f.fid.startsWith("my:") ? '<span style="color:var(--pink)">★ </span>' : ""}${esc(f.name.length > 28 ? f.name.slice(0, 26) + "…" : f.name)}</button>`).join("");
 }
+
+// ---------- barcode ----------
+const ZXING_URL = "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";
+let zxingP = null;
+function loadZxing() {
+  if (window.ZXing) return Promise.resolve(window.ZXing);
+  return zxingP || (zxingP = new Promise((ok, fail) => { const s = document.createElement("script"); s.src = ZXING_URL; s.onload = () => ok(window.ZXing); s.onerror = () => { zxingP = null; fail(new Error("barcode reader didn't load")); }; document.head.appendChild(s); }));
+}
+async function decodeBarcode(file) {
+  const ZX = await loadZxing();
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    // phone photos are large; scale down so decoding is quick, and retry at full size if that fails
+    const hints = new Map([[ZX.DecodeHintType.POSSIBLE_FORMATS, [ZX.BarcodeFormat.EAN_13, ZX.BarcodeFormat.EAN_8, ZX.BarcodeFormat.UPC_A, ZX.BarcodeFormat.UPC_E]], [ZX.DecodeHintType.TRY_HARDER, true]]);
+    const reader = new ZX.BrowserMultiFormatReader(hints);
+    for (const max of [1200, 2400, Infinity]) {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      try { return (await reader.decodeFromImageUrl(c.toDataURL("image/jpeg", 0.92))).getText(); } catch { /* try the next size */ }
+      if (k === 1) break;
+    }
+    return null;
+  } finally { URL.revokeObjectURL(url); }
+}
+function scanMsg(t) { $("f-scanbox").hidden = false; $("f-scanmsg").textContent = t; }
+$("f-scan").addEventListener("click", () => { $("f-cam").value = ""; $("f-cam").click(); loadZxing().catch(() => {}); });
+$("f-cam").addEventListener("change", async () => {
+  const file = $("f-cam").files[0]; if (!file) return;
+  scanMsg("reading the barcode…");
+  try {
+    const code = await decodeBarcode(file);
+    if (!code) { scanMsg("couldn't read a barcode in that photo. try again with the barcode filling more of the frame, or type the number."); $("f-code").focus(); return; }
+    $("f-code").value = code; await lookupCode(code);
+  } catch (e) { scanMsg(e.message + ". type the number below instead."); }
+});
+$("f-lookup").addEventListener("click", () => { const c = $("f-code").value.replace(/\D/g, ""); if (c) lookupCode(c); });
+$("f-code").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("f-lookup").click(); } });
+async function lookupCode(code) {
+  scanMsg(`looking up ${code}…`);
+  try {
+    const out = await api("GET", "/api/fitness/barcode/" + encodeURIComponent(code));
+    if (out.found === "mine") { $("f-scanbox").hidden = true; pickFood("my:" + out.food.id); return; }
+    if (out.found === "off") { $("f-scanbox").hidden = true; openEditor(out.draft); return; }
+    scanMsg(out.lookup === false ? `${code} isn't in my foods. enter it from the label.` : `${code} isn't on Open Food Facts. enter it from the label.`);
+    openEditor({ source: "label", barcode: code, n: NUT.map(() => null), label: [] });
+  } catch (e) { scanMsg(e.message + ". you can enter the food from the label with “new food”."); }
+}
+
+// ---------- my foods editor (confirm before saving) ----------
+// Nutrients on a US Nutrition Facts label, in label order; any others a scan supplied are shown too.
+const LABEL_KEYS = ["kcal", "fat", "na", "carb", "fib", "prot", "vd", "ca", "fe", "k"];
+let ed = null;   // { draft, keys, base }
+function openEditor(draft) {
+  const keys = [...new Set([...LABEL_KEYS, ...(draft.label || [])])];
+  ed = { draft, keys, base: draft.base || "" };
+  const srcTxt = { off: "from Open Food Facts", usda: "from USDA", label: "from the label" }[draft.source] || "";
+  $("ed-title").textContent = draft.id ? "edit food" : draft.source === "off" ? "check scanned food" : "new food";
+  $("ed-src").textContent = srcTxt;
+  $("ed-intro").textContent = draft.source === "off"
+    ? "Open Food Facts is filled in by volunteers and has mistakes. Compare each value with the package, fix anything that differs, then save. Values marked in orange look unusual."
+    : draft.source === "usda" ? "Saved under your name and portion. The nutrients come from the USDA food; change any that differ on your package."
+    : "Copy the values from the Nutrition Facts panel. Leave a field empty if the label doesn't list it.";
+  $("ed-name").value = draft.name || ""; $("ed-brand").value = draft.brand || ""; $("ed-code").value = draft.barcode || "";
+  $("ed-sg").value = draft.servingG || ""; $("ed-sl").value = draft.servingLabel || "";
+  const sg = draft.servingG || 100;
+  $("ed-fields").innerHTML = keys.map((k) => { const i = NI[k]; const v = draft.n[i]; const x = v == null ? null : v * sg / 100; const per = x == null ? "" : k === "kcal" ? Math.round(x) : x >= 100 ? Math.round(x) : +x.toPrecision(3);
+    return `<label id="edl-${k}">${esc(NUT[i][1])} <span class="unit">(${esc(NUT[i][2])})</span><input id="edv-${k}" type="number" inputmode="decimal" min="0" step="any" value="${esc(per)}"><small></small></label>`; }).join("");
+  $("ed-okwrap").hidden = draft.source !== "off"; $("ed-ok").checked = false;
+  $("ed-del").hidden = !draft.id; $("ed-msg").textContent = ""; $("ed-bq").value = ""; $("ed-bres").hidden = true;
+  $("ed").hidden = false; edCheck();
+  $("ed").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (!draft.name) $("ed-name").focus();
+}
+// per-100 g value the user typed for a key, or null
+function edVal(k) { const raw = $("edv-" + k).value.trim(); const sg = parseFloat($("ed-sg").value); if (raw === "" || !(sg > 0)) return null; const v = parseFloat(raw); return v >= 0 ? (v / sg) * 100 : null; }
+function edCheck() {
+  if (!ed) return;
+  const base = ed.base ? FOOD_BY_ID.get(ed.base) : null;
+  $("ed-base").textContent = base ? "using: " + base.name : ed.base ? "using USDA food " + ed.base : "none chosen. nutrients the label doesn't list will count as unknown in the gap report.";
+  for (const k of ed.keys) {
+    const i = NI[k], v = edVal(k), lab = $("edl-" + k), sm = lab.querySelector("small"), sg = parseFloat($("ed-sg").value) || 100; let warn = "";
+    if (v == null) { lab.className = "miss"; sm.textContent = base && base.n[i] != null ? "empty: uses the usda value" : "not on label"; continue; }
+    const bv = base ? base.n[i] : null; const tgt = T[k] ? T[k][pidx()] : null;
+    if (MAX100 && MAX100[i] > 0 && v > MAX100[i] * 1.5) warn = "higher than any usda food";
+    // a 3x difference from the similar USDA food, if it matters: over 2% of the daily target per serving (or 1 g, 20 kcal)
+    else if (bv != null && bv > 0 && (v > bv * 3 || v < bv / 3) && Math.abs(v - bv) * sg / 100 > (tgt ? tgt * 0.02 : k === "kcal" ? 20 : 1)) warn = `usda food has ${num(bv * sg / 100)}`;
+    else if (bv != null && bv === 0 && tgt && v > tgt * 0.2) warn = "the usda food has none";
+    lab.className = warn ? "warn" : ""; sm.textContent = warn ? "check: " + warn : "";
+  }
+  const kc = edVal("kcal"), p = edVal("prot"), c = edVal("carb"), f = edVal("fat");
+  if (kc != null && p != null && c != null && f != null) {
+    const est = 4 * p + 4 * c + 9 * f;
+    $("ed-energy").textContent = est > 20 && Math.abs(kc - est) / est > 0.25 ? `check: ${num(kc * (parseFloat($("ed-sg").value) || 100) / 100, 0)} kcal doesn't match the protein, carbs and fat (about ${num(est * (parseFloat($("ed-sg").value) || 100) / 100, 0)} kcal).` : "";
+  } else $("ed-energy").textContent = "";
+}
+$("ed").addEventListener("input", (e) => { if (e.target.id !== "ed-bq") edCheck(); });
+let bT = null;
+$("ed-bq").addEventListener("input", () => { clearTimeout(bT); bT = setTimeout(() => {
+  const q = $("ed-bq").value.toLowerCase().trim(); const r = $("ed-bres");
+  if (!q || !FOODS) { r.hidden = true; return; }
+  const hits = rankUsda(q); r.hidden = false;
+  r.innerHTML = hits.length ? hits.slice(0, 15).map((f) => resBtn(f.id, f.name, `${num(f.n[0], 0)} kcal · ${num(f.n[1])} g protein per 100 g`)).join("") : `<div class="notes" style="padding:0.75rem">no match. try simpler words.</div>`;
+}, 120); });
+$("ed-bres").addEventListener("click", (e) => { const b = e.target.closest("button[data-fid]"); if (!b) return; ed.base = b.dataset.fid; $("ed-bres").hidden = true; $("ed-bq").value = ""; edCheck(); });
+$("ed-cancel").addEventListener("click", () => { $("ed").hidden = true; ed = null; });
+$("ed").addEventListener("submit", (e) => {
+  e.preventDefault(); if (!ed) return; const m = $("ed-msg");
+  const sg = parseFloat($("ed-sg").value); if (!(sg > 0)) { m.textContent = "enter the serving size in grams."; return; }
+  if (!$("ed-ok").closest("label").hidden && !$("ed-ok").checked) { m.textContent = "tick the box once you've compared the values with the package."; return; }
+  const base = ed.base ? FOOD_BY_ID.get(ed.base) : null;
+  if (ed.base && !base) { m.textContent = "the usda table is still loading. try again in a moment."; return; }
+  // Start from the USDA food (or unknown), then lay the label values on top.
+  const n = base ? base.n.slice() : NUT.map(() => null); const label = [];
+  // keep scanned values for nutrients not shown in the form
+  for (const k of ed.draft.label || []) if (!ed.keys.includes(k) && ed.draft.n[NI[k]] != null) { n[NI[k]] = ed.draft.n[NI[k]]; label.push(k); }
+  for (const k of ed.keys) { const v = edVal(k); if (v == null) continue; const i = NI[k]; const r4 = Math.round(v * 1e4) / 1e4;
+    if (ed.draft.source === "usda" && base && base.n[i] != null && Math.abs(base.n[i] - r4) <= Math.max(0.005, base.n[i] * 0.01)) continue; // unchanged
+    n[i] = r4; label.push(k); }
+  const food = { id: ed.draft.id || uid(), name: norm($("ed-name").value), brand: norm($("ed-brand").value), barcode: $("ed-code").value.replace(/\D/g, ""),
+    source: ed.draft.source || "label", base: ed.base, servingG: sg, servingLabel: norm($("ed-sl").value), n, label, t: ed.draft.t || Date.now() };
+  if (!food.name) { m.textContent = "give the food a name."; return; }
+  const i = myFoods.findIndex((x) => x.id === food.id); if (i >= 0) myFoods[i] = food; else myFoods.push(food);
+  myFoods.sort((a, b) => a.name.localeCompare(b.name));
+  save("PUT", "/api/fitness/myfoods/" + encodeURIComponent(food.id), food);
+  $("ed").hidden = true; ed = null; renderFood(); renderData();
+  pickFood("my:" + food.id); $("f-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+$("ed-del").addEventListener("click", () => {
+  if (!ed || !ed.draft.id) return; const f = myFoods.find((x) => x.id === ed.draft.id); if (!f) return;
+  myFoods = myFoods.filter((x) => x.id !== f.id); save("DELETE", "/api/fitness/myfoods/" + encodeURIComponent(f.id));
+  $("ed").hidden = true; ed = null; renderFood(); renderData();
+  toast("food deleted (days already logged keep it)", () => { myFoods.push(f); myFoods.sort((a, b) => a.name.localeCompare(b.name)); save("PUT", "/api/fitness/myfoods/" + encodeURIComponent(f.id), f); renderFood(); renderData(); });
+});
+$("f-new").addEventListener("click", () => openEditor({ source: "label", n: NUT.map(() => null), label: [] }));
 
 // ---------- gaps ----------
 const pidx = () => (prof.sex === "f" ? 4 : 0) + Math.max(0, ["19", "31", "51", "71"].indexOf(String(prof.age)));
@@ -538,11 +758,14 @@ $("i-file").addEventListener("change", async (e) => {
     }
     await flush();
     if (o.profile) await api("PUT", "/api/fitness/profile", o.profile);
-    m.textContent = `imported ${done} day${done === 1 ? "" : "s"}.`; await load();
+    let nf = 0; for (const f of Array.isArray(o.myFoods) ? o.myFoods : []) { await api("PUT", "/api/fitness/myfoods/" + encodeURIComponent(f.id), f); nf++; }
+    m.textContent = `imported ${done} day${done === 1 ? "" : "s"}` + (nf ? ` and ${nf} saved food${nf === 1 ? "" : "s"}.` : "."); await load();
   } catch (err) { m.textContent = "import stopped: " + err.message + ". days before the error were saved."; await load(); }
   e.target.value = "";
 });
+$("d-my").addEventListener("click", (e) => { const b = e.target.closest("button[data-edit]"); if (!b) return; const f = myFoods.find((x) => x.id === b.dataset.edit); if (!f) return; location.hash = "food"; openEditor({ ...f, n: f.n.slice() }); });
 function renderData() {
+  $("d-my").innerHTML = myFoods.length ? myFoods.map((f) => `<div class="myf"><span>${esc(f.name)}${f.brand ? " (" + esc(f.brand) + ")" : ""}<small>${esc(f.servingLabel || num(f.servingG) + " g")} · ${num((f.n[0] || 0) * f.servingG / 100, 0)} kcal${f.barcode ? " · " + esc(f.barcode) : ""}</small></span><button class="ghost" data-edit="${esc(f.id)}">edit</button></div>`).join("") : `<div class="notice">no saved foods yet. scan a barcode, use “new food”, or “save to my foods” on any usda food.</div>`;
   const ds = Object.keys(days).filter((d) => days[d].sets.length || days[d].foods.length).sort();
   const ns = ds.reduce((a, d) => a + days[d].sets.length, 0), nf = ds.reduce((a, d) => a + days[d].foods.length, 0);
   $("d-stats").innerHTML = [["days logged", ds.length], ["sets", ns], ["food entries", nf], ["first entry", ds.length ? fmtDay(ds[0]) : "–"]].map(([l, v]) => `<div class="card"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div></div>`).join("");

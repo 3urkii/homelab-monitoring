@@ -7,6 +7,7 @@ const zlib = require('node:zlib');
 const express = require('express');
 const {
   NUTRIENTS, validateFitnessConfig, FitnessStore, registerFitnessRoutes, cleanSet, cleanFood, cleanProfile, isDay,
+  cleanMyFood, parseOffProduct, lookupOff,
 } = require('../lib/fitness.js');
 
 // Synthetic data only: never commit a real log as a fixture.
@@ -27,6 +28,8 @@ test('validateFitnessConfig', () => {
   assert.ok(validateFitnessConfig({ dbPath: '' }).some((e) => /dbPath/.test(e)));
   assert.ok(validateFitnessConfig({ cfAccessEmails: ['nope'] }).some((e) => /cfAccessEmails/.test(e)));
   assert.deepEqual(validateFitnessConfig(null), ['fitness must be an object']);
+  assert.deepEqual(validateFitnessConfig({ barcodeLookup: false }), []);
+  assert.ok(validateFitnessConfig({ barcodeLookup: 'no' }).some((e) => /barcodeLookup/.test(e)));
 });
 
 test('isDay accepts real calendar days only', () => {
@@ -65,7 +68,7 @@ test('cleanProfile falls back to defaults for unknown values', () => {
 test('FitnessStore round-trips sets, foods and profile in the page shape', () => {
   const { dir, store } = tmpStore();
   try {
-    assert.deepEqual(store.log(), { profile: { sex: 'm', age: '19', kg: null }, days: {} });
+    assert.deepEqual(store.log(), { profile: { sex: 'm', age: '19', kg: null }, myFoods: [], days: {} });
     store.addSet('2026-12-15', aSet());
     store.addSet('2026-12-15', aSet({ id: 's2', t: 1_800_000_000_500, ex: 'L-sit', kind: 'h', v: 20 }));
     store.addFood('2026-12-14', aFood());
@@ -176,4 +179,111 @@ test('food table: shipped file parses and matches the nutrient order', () => {
   const spinach = foods.find((f) => f[1] === 'Spinach, raw');
   assert.ok(spinach, 'spinach is in the table');
   assert.equal(spinach[3][NUTRIENTS.indexOf('kcal')], 23);
+});
+
+const aMyFood = (o = {}) => ({
+  id: 'm1', name: 'Skyr, plain', brand: 'Testbrand', barcode: '1234567890128', source: 'off', base: '01256',
+  servingG: 150, servingLabel: '1 cup', n: NUTRIENTS.map((_, i) => (i < 5 ? 10 : null)), label: ['kcal', 'prot', 'bogus'], t: 1_800_000_000_000, ...o,
+});
+// Shaped like an Open Food Facts API v2 product (synthetic values): per-100 g nutriments in grams.
+const offBody = {
+  status: 1,
+  product: {
+    product_name: '  Skyr   nature 0% ', brands: 'Testbrand, Other', serving_size: '1 pot (150 g)', serving_quantity: 150,
+    nutriments: {
+      'energy-kcal_100g': 57, proteins_100g: 10, fat_100g: 0.2, carbohydrates_100g: 3.6, sodium_100g: 0.04,
+      calcium_100g: 0.15, 'vitamin-d_100g': 1e-6, 'vitamin-b12_100g': 6e-7, fiber_100g: '', iron_100g: -1,
+    },
+  },
+};
+
+test('cleanMyFood validates saved foods', () => {
+  const f = cleanMyFood(aMyFood());
+  assert.deepEqual(f.label, ['kcal', 'prot']);
+  assert.equal(f.n[5], null);
+  assert.throws(() => cleanMyFood(aMyFood({ barcode: '12ab' })), /barcode/);
+  assert.throws(() => cleanMyFood(aMyFood({ source: 'web' })), /source/);
+  assert.throws(() => cleanMyFood(aMyFood({ servingG: 0 })), /servingG/);
+  assert.equal(cleanMyFood(aMyFood({ barcode: '' })).barcode, '');
+});
+
+test('parseOffProduct converts grams to each nutrient unit and keeps gaps as null', () => {
+  const d = parseOffProduct('1234567890128', offBody);
+  const v = (k) => d.n[NUTRIENTS.indexOf(k)];
+  assert.equal(d.name, 'Skyr nature 0%');
+  assert.equal(d.brand, 'Testbrand');
+  assert.equal(d.servingG, 150);
+  assert.equal(d.source, 'off');
+  assert.equal(v('kcal'), 57);
+  assert.equal(v('na'), 40);        // 0.04 g -> 40 mg
+  assert.equal(v('ca'), 150);       // g -> mg
+  assert.equal(v('vd'), 1);         // g -> µg
+  assert.equal(v('b12'), 0.6);      // g -> µg
+  assert.equal(v('fib'), null);     // empty string is unknown, not zero
+  assert.equal(v('fe'), null);      // negative is rejected
+  assert.equal(v('mg'), null);
+  assert.deepEqual(d.label.sort(), ['b12', 'ca', 'carb', 'fat', 'kcal', 'na', 'prot', 'vd'].sort());
+  assert.equal(parseOffProduct('1', { status: 0 }), null);
+  // kJ only and salt only
+  const kj = parseOffProduct('1', { status: 1, product: { nutriments: { energy_100g: 418.4, energy_unit: 'kJ', salt_100g: 1 } } });
+  assert.equal(kj.n[NUTRIENTS.indexOf('kcal')], 100);
+  assert.equal(kj.n[NUTRIENTS.indexOf('na')], 400);
+  assert.equal(kj.servingG, 100);
+});
+
+test('lookupOff: 404 is not found, other errors throw', async () => {
+  const fake = (status, body) => async (url, opts) => {
+    assert.match(url, /^https:\/\/world\.openfoodfacts\.org\/api\/v2\/product\/1234567890128\.json\?fields=/);
+    assert.match(opts.headers['User-Agent'], /homelab-dashboard-fitness/);
+    return { status, ok: status === 200, json: async () => body };
+  };
+  assert.equal((await lookupOff('1234567890128', { fetchImpl: fake(200, offBody) })).name, 'Skyr nature 0%');
+  assert.equal(await lookupOff('1234567890128', { fetchImpl: fake(404, {}) }), null);
+  await assert.rejects(lookupOff('1234567890128', { fetchImpl: fake(500, {}) }), /HTTP 500/);
+});
+
+test('my foods and barcode routes: saved food first, then Open Food Facts, cached', async () => {
+  const { dir, store } = tmpStore();
+  let calls = 0;
+  const lookup = async (code) => { calls++; return code === '1234567890128' ? parseOffProduct(code, offBody) : null; };
+  const app = express();
+  registerFitnessRoutes(app, store, { pagePath: __filename, lookup });
+  const off = express();
+  registerFitnessRoutes(off, store, { pagePath: __filename, barcodeLookup: false, lookup });
+  const server = app.listen(0), server2 = off.listen(0);
+  const base = `http://127.0.0.1:${server.address().port}`, base2 = `http://127.0.0.1:${server2.address().port}`;
+  const put = (id, body) => fetch(`${base}/api/fitness/myfoods/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  try {
+    assert.equal((await fetch(`${base}/api/fitness/barcode/12ab`)).status, 400);
+    let r = await (await fetch(`${base}/api/fitness/barcode/1234567890128`)).json();
+    assert.equal(r.found, 'off');
+    assert.equal(r.draft.n[NUTRIENTS.indexOf('ca')], 150);
+    await fetch(`${base}/api/fitness/barcode/1234567890128`);
+    assert.equal(calls, 1, 'second lookup comes from the cache');
+    r = await (await fetch(`${base}/api/fitness/barcode/9999999999994`)).json();
+    assert.deepEqual(r, { found: null, lookup: true });
+    assert.equal(calls, 2);
+
+    assert.equal((await put('m1', aMyFood({ id: 'ignored' }))).status, 200);
+    assert.equal((await put('m2', aMyFood({ barcode: 'x' }))).status, 400);
+    r = await (await fetch(`${base}/api/fitness/barcode/1234567890128`)).json();
+    assert.equal(r.found, 'mine');
+    assert.equal(r.food.id, 'm1', 'id comes from the URL');
+    assert.equal(calls, 2, 'a saved food answers without calling out');
+    const log = await (await fetch(`${base}/api/fitness/log`)).json();
+    assert.deepEqual(log.myFoods.map((f) => f.name), ['Skyr, plain']);
+
+    r = await (await fetch(`${base2}/api/fitness/barcode/5555555555557`)).json();
+    assert.deepEqual(r, { found: null, lookup: false });
+    assert.equal(calls, 2, 'barcodeLookup: false never calls out');
+
+    assert.deepEqual(await (await fetch(`${base}/api/fitness/myfoods/m1`, { method: 'DELETE' })).json(), { deleted: 1 });
+    assert.equal((await (await fetch(`${base}/api/fitness/log`)).json()).myFoods.length, 0);
+    // a food logged from a saved food keeps working after the saved food is deleted
+    const food = { ...aFood({ id: 'f9', fid: 'my:m1', unit: '0' }) };
+    assert.equal((await fetch(`${base}/api/fitness/foods`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ day: '2026-12-15', food }) })).status, 200);
+  } finally {
+    server.close(); server2.close(); store.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
