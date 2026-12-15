@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { buildG2Widget, widgetManifest, FIELDS, AGENDA_ROWS, LINE_MAX, EVENT_MAX, EVENT_LONG_MAX } = require('../lib/g2_widget.js');
+const { buildG2Widget, widgetManifest, FIELDS, AGENDA_ROWS, SUMMARY_MAX, EVENT_MAX, EVENT_LONG_MAX } = require('../lib/g2_widget.js');
 const layout = require(path.join(__dirname, '..', 'public', 'g2', 'widget', 'layout.json'));
 
 const bytes = (s) => Buffer.byteLength(s, 'utf8');
@@ -24,55 +24,67 @@ function mkModules() {
   };
 }
 
-test('widget: the day in one card', () => {
+test('widget: meetings and a lab badge, nothing else', () => {
   const w = buildG2Widget(mkModules(), { now: NOW, zone: Z });
   assert.deepEqual(Object.keys(w).sort(), [...FIELDS].sort());
-  assert.equal(w.title, 'Tue 15 Dec  7C 9C/3C');
-  // too long with the sky: rain wins, nothing is cut mid-word
-  assert.equal(w.weather, 'Rain from 15:00 70%');
-  assert.equal(buildG2Widget({ weather: { ...mkModules().weather, label: 'clear' } }, { now: NOW, zone: Z }).weather, 'Clear, rain from 15:00 70%');
-  assert.equal(w.sleep, 'Slept 7h 12m  HRV 45 +4');
-  // past events left out; ongoing shown as "now"; tomorrow's first at the end
+  assert.equal(w.title, 'Good morning');
+  assert.equal(w.lab, 'Homelab 4/4');
+  assert.equal(w.summary, 'On now till 09:45, 1 more');
+  // past events left out, the ongoing one as "now", tomorrow's first at the end
   assert.equal(w.times, 'all day\nnow\n14:00\ntmrw');
   assert.equal(w.events, 'Birthday\nStandup\nDesign review with~\n09:00 Dentist');
-  assert.equal(w.eventsLong.split('\n')[2], 'Design review with the whol~');
+  assert.equal(w.eventsLong.split('\n')[2], 'Design review with the whole~');
   assert.equal(w.ends, '\nto 09:45\nto 15:00\n');
-  assert.equal(w.lab, 'Lab UP 4/4  no alerts');
-  for (const f of ['title', 'weather', 'sleep', 'lab']) assert.ok(w[f].length <= LINE_MAX, f);
+  // no weather or sleep on the widget
+  assert.ok(!/rain|HRV|\dC\b/i.test(Object.values(w).join('\n')));
+  for (const f of ['events', 'eventsLong', 'ends']) assert.equal(w[f].split('\n').length, w.times.split('\n').length, f);
+  assert.ok(w.summary.length <= SUMMARY_MAX);
   for (const t of w.events.split('\n')) assert.ok(t.length <= EVENT_MAX, t);
   for (const t of w.eventsLong.split('\n')) assert.ok(t.length <= EVENT_LONG_MAX, t);
+});
+
+test('widget: greeting follows the hour in the zone', () => {
+  const g = (iso) => buildG2Widget({}, { now: at(iso), zone: Z }).title;
+  assert.equal(g('2026-12-15T13:00:00Z'), 'Good afternoon');
+  assert.equal(g('2026-12-15T19:00:00Z'), 'Good evening');
+  assert.equal(buildG2Widget({}, { now: NOW, zone: 'America/New_York' }).title, 'Up late');
+});
+
+test('widget: summary says what is next, or that the day is done', () => {
+  const m = mkModules();
+  assert.equal(buildG2Widget(m, { now: at('2026-12-15T07:00:00Z'), zone: Z }).summary, '3 left, next in 1h');
+  assert.equal(buildG2Widget(m, { now: at('2026-12-15T16:00:00Z'), zone: Z }).summary, 'No more meetings today');
+  m.calendar.events = [];
+  assert.equal(buildG2Widget(m, { now: NOW, zone: Z }).summary, 'No meetings today');
 });
 
 test('widget: a busy day is capped with "+N more"', () => {
   const m = mkModules();
   m.calendar.events = Array.from({ length: 8 }, (_, i) => ev(`Call ${i}`, `1${i}:00`, `1${i}:30`));
   const w = buildG2Widget(m, { now: NOW, zone: Z });
+  assert.equal(w.summary, '8 left, next in 20m');
   const titles = w.events.split('\n');
   assert.equal(titles.length, AGENDA_ROWS);
-  assert.equal(titles.at(-1), '+5 more today');
-  assert.equal(w.times.split('\n').length, AGENDA_ROWS);
+  assert.equal(titles.at(-1), '+4 more today');
   for (const f of FIELDS) assert.ok(bytes(w[f]) <= 512, `${f} exceeds the 512-byte refresh budget`);
 });
 
-test('widget: problems and missing data never read as a good day', () => {
+test('widget: problems never read as a good day', () => {
   const m = mkModules();
   m.calendar = { allDay: [], events: [], tomorrow: null, failed: ['work'] };
-  m.oura = { night: { ymd: '2026-12-11' }, fresh: false, hrvDelta: null };
-  m.weather = { ...m.weather, stale: true, rain: null, label: 'clear' };
   m.monitoring = { status: 'degraded', up: 3, total: 4, alerts: 2 };
   const w = buildG2Widget(m, { now: NOW, zone: Z });
-  assert.equal(w.events, 'work not updating\nNothing today');
-  assert.equal(w.sleep, 'Last synced night 11 Dec');
-  assert.equal(w.weather, 'Clear, dry for now (cached)');
-  assert.equal(w.lab, 'Lab DEGRADED 3/4  2 alerts');
+  assert.equal(w.summary, 'work not updating');
+  assert.equal(w.lab, 'Homelab 3/4');
+  assert.equal(w.title, '2 alerts firing');
+  assert.equal(buildG2Widget({ monitoring: { up: 4, total: 4, alerts: 1 } }, { now: NOW, zone: Z }).title, '1 alert firing');
+  assert.equal(buildG2Widget({ monitoring: { error: 'x' } }, { now: NOW, zone: Z }).lab, 'Homelab ?');
 });
 
 test('widget: modules that failed or are hidden', () => {
-  const w = buildG2Widget({ calendar: { error: 'x' }, weather: { error: 'x' } }, { now: NOW, zone: Z });
-  assert.equal(w.title, 'Tue 15 Dec');
-  assert.equal(w.weather, 'Weather unavailable');
-  assert.equal(w.events, 'Calendar error');
-  assert.equal(w.sleep, '');
+  const w = buildG2Widget({ calendar: { error: 'x' } }, { now: NOW, zone: Z });
+  assert.equal(w.summary, 'Calendar unavailable');
+  assert.equal(w.events, '');
   assert.equal(w.lab, '');
 });
 
