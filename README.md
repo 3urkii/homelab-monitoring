@@ -412,6 +412,19 @@ Scan the QR code from the Even app's developer mode. Run `npm install` first so 
 
 Changes to what the pages and widget *show* (`lib/g2_pages.js`, `lib/g2_widget.js`) need no new build: the installed app fetches them from this server, so restarting the dashboard is enough.
 
+## Fitness log (training and nutrition)
+
+`/fitness` is a private log for calisthenics training and food, with a nutrient-gap report. Like `/oura` it has no landing tile; bookmark it or add it to the iPhone home screen.
+
+- **Training:** log sets as reps or timed holds, with a progression level (tuck, straddle, full…), assistance or load, and a note. A chart shows the best set per session for each exercise.
+- **Food:** search about 8,400 foods from USDA SR Legacy (public domain) and log amounts in grams or household measures. Each entry stores its nutrient totals, so exports stand on their own.
+- **Nutrient gaps:** average intake over 7–90 days against US recommended daily amounts for the chosen sex and age, with likely gaps and borderline nutrients flagged.
+- **Data:** a JSON backup and CSV exports, plus an import that restores a backup (including one from the earlier Claude artifact version).
+
+Enable it with a `fitness` block in `config.js` (see `config.example.js`). The log lives in SQLite at `data/fitness.db` unless `dbPath` says otherwise, so the LXC's normal backups cover it. `cfAccessEmails` works as it does for Oura: requests through Cloudflare Access are allowed only for the listed emails.
+
+The food table ships as `private/fitness-foods.json.gz` (about 0.5 MB) and is served only through the gated route. To rebuild it from the SR28 files, see `tools/usda-foods/build.py`. `node dev.js` mounts the page against a separate `data/fitness-dev.db`.
+
 ## Known limitations
 
 - **QEMU VM disk usage** reports as `0 B / 0 B` unless `qemu-guest-agent` is installed inside the guest. LXC containers report correctly.

@@ -10,6 +10,7 @@ const { buildG2Pages } = require('./lib/g2_pages.js');
 const { buildG2Widget, widgetManifest } = require('./lib/g2_widget.js');
 const { spawn } = require('node:child_process');
 const { OuraStore, registerOuraRoutes } = require('./lib/oura.js');
+const { FitnessStore, registerFitnessRoutes } = require('./lib/fitness.js');
 
 const RANGE_PRESETS = {
   '1h':  60 * 60 * 1000,
@@ -726,6 +727,12 @@ registerOuraRoutes(app, new OuraStore({
   dbPath: path.join(ouraDir, 'oura.db'),
   summaryPath: path.join(ouraDir, 'summary.json'),
 }), { pagePath: path.join(__dirname, 'private', 'oura.html') });
+
+// Fitness: a separate dev database so trying the page never touches a real log.
+registerFitnessRoutes(app, new FitnessStore({ dbPath: path.join(__dirname, 'data', 'fitness-dev.db') }), {
+  pagePath: path.join(__dirname, 'private', 'fitness.html'),
+  foodsPath: path.join(__dirname, 'private', 'fitness-foods.json.gz'),
+});
 
 app.use(express.static(path.join(__dirname, 'public')));
 

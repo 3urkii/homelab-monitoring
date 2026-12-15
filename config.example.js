@@ -148,6 +148,15 @@ module.exports = {
   //   // cfAccessEmails: ["you@example.com"],
   // },
 
+  // Training and nutrition log at /fitness (no landing tile; bookmark it or add it to the
+  // iPhone home screen). Sets and food entries are stored in SQLite on this host.
+  // - dbPath: optional, defaults to data/fitness.db.
+  // - cfAccessEmails: optional, same meaning as in the oura block.
+  // fitness: {
+  //   // dbPath: "/opt/homelab-monitoring/data/fitness.db",
+  //   // cfAccessEmails: ["you@example.com"],
+  // },
+
   // Weather widget on the landing page. Powered by Open-Meteo (no API key).
   // Omit this block to hide the weather chip entirely. Coords don't need to be
   // exact — the nearest grid cell is used. unit defaults to "celsius".
