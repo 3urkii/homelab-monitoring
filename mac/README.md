@@ -33,3 +33,38 @@ Oura's own (`ring` firmware 0x5a / `nssa`) → `stager` → open_health `signals
 ## Never
 
 `oura factory-reset`, `pair`, DFU/firmware commands; homelab talking to the ring; committing `*.db`, `*.key`, snapshots, `summary.json` (health data). `~/.oura/oura.key` stays on the Mac.
+
+# Calendar pipeline (Mac side)
+
+Calendar app (every account: iCloud, Google, Exchange, subscriptions) → `calendar-export` (EventKit) → Dashboard LXC `/srv/calendar/events.json` → `/calendar` + Today card (`lib/modules/calendar.js` `MacExportSource`). No published iCal links.
+
+## Pieces
+
+- `calendar-export/`: Swift package, macOS 14+. Full Calendars access (`requestFullAccessToEvents`); `Info.plist` embedded via `-sectcreate __TEXT __info_plist` (bundle id `wtf.burkii.calendar-export`, `NSCalendarsFullAccessUsageDescription`). Run from a terminal it respawns itself with TCC responsibility disclaimed, so the grant belongs to the binary, not the terminal app. Exports occurrences from 7 days back to 90 ahead (`predicateForEvents` expands repeats), cancelled ones dropped. Fields: uid, title, location, url, allDay, start/end (epoch ms), date/endDate (all-day, Mac's zone, endDate exclusive), busy (from availability: only `free` is not busy), calendar, color. Never notes, attendees, organiser, alarms. Logs counts only. Atomic write (temp + rename, 600).
+  - Flags: `--out PATH` (default `~/.calendar-export/events.json`), `--stdout`, `--list-calendars` (account, title, shown name, colour, id, exported?), `--config PATH`, `--days-back N`, `--days-ahead N`, `--then CMD ARGS…` (exec after a successful write, `CALENDAR_EXPORT_FILE` set).
+  - Config `~/.calendar-export/config.json` (optional): `{"include": [...], "exclude": [...], "rename": {"<match>": "<shown name>"}}`. A match is a calendar identifier, a title, or `account/title`. `include` empty/absent = all. Names repeated across accounts get ` (account)`.
+- `launchd/wtf.burkii.calendar-push.plist`: `StartInterval 600`, `RunAtLoad`. Runs the exporter directly (the Calendars grant is the binary's, same reason as the oura sync agent), which then execs `push.sh`; log `~/.calendar-export/push.log`.
+- `calendar-push.sh` (installed at `~/.calendar-export/push.sh`, config `~/.calendar-export/push.env`: `CAL_PUSH_HOST`, `CAL_PUSH_USER` (default `calendar-push`), `CAL_PUSH_KEY` (default `~/.ssh/calendar_push_ed25519`), optional `CAL_EXPORTER`): exports first unless `CALENDAR_EXPORT_FILE` is set, `rsync` into `.incoming/`, `ssh … commit`. No `CAL_PUSH_HOST` → builds the file only.
+- `lxc/calendar-push-receive`: forced command. Allows `rsync --server` via `rrsync -wo /srv/calendar/.incoming` or `commit` (renames `events.json` into `/srv/calendar/`); everything else denied.
+
+## Mac setup
+
+- Build: `cd mac/calendar-export && swift build -c release`; `install -d -m 700 ~/.calendar-export`; `install -m 755 .build/release/calendar-export ~/.calendar-export/`; `install -m 755 ../calendar-push.sh ~/.calendar-export/push.sh`
+- Grant: `~/.calendar-export/calendar-export --list-calendars` → allow the "calendar-export" Calendars prompt (System Settings → Privacy & Security → Calendars). The grant is tied to the binary's ad-hoc signature: after a rebuild + reinstall, allow it again (run `--list-calendars` once by hand before reloading the agent).
+- Check: `--list-calendars`, then `--stdout | jq '.events | length'`. Optional `config.json` to drop or rename calendars.
+- Key: `ssh-keygen -t ed25519 -N '' -C calendar-push@mac -f ~/.ssh/calendar_push_ed25519`
+- `~/.calendar-export/push.env` (600): `CAL_PUSH_HOST=<lxc ip>` (user and key default as above)
+- launchd: `cp mac/launchd/wtf.burkii.calendar-push.plist ~/Library/LaunchAgents/`; `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/wtf.burkii.calendar-push.plist`; `tail ~/.calendar-export/push.log`. Reload after changes: `launchctl bootout gui/$(id -u)/wtf.burkii.calendar-push` then bootstrap again.
+
+## LXC setup (root, Debian)
+
+- `rsync` ≥ 3.2.4 (for `rrsync`), already there for oura
+- `useradd --system --create-home --home-dir /var/lib/calendar-push --shell /bin/sh calendar-push`; `passwd -l calendar-push`
+- `/srv/calendar` `calendar-push:dashboard 750`; `/srv/calendar/.incoming` `calendar-push:dashboard 2700`
+- `/usr/local/bin/calendar-push-receive` 755 from `lxc/`
+- `/var/lib/calendar-push/.ssh/authorized_keys` (600): `restrict,command="/usr/local/bin/calendar-push-receive",from="<mac ip>" ssh-ed25519 … calendar-push@mac`
+- dashboard `config.js`: `calendar: { macExport: { path: "/srv/calendar/events.json", maxAgeMinutes: 30 }, cfAccessEmails: [...] }` (ICS `calendars` optional alongside). Restart the service.
+
+## Never
+
+Committing `events.json` or anything under `~/.calendar-export/`; logging event titles; exporting notes, attendees, organiser or alarms.

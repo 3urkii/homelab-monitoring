@@ -181,3 +181,171 @@ test('CalendarStore: webcal links, keeps last good data when a feed fails, never
   assert.equal(b.calendars[0].stale, true);
   assert.ok(!JSON.stringify(b).includes('secret-token'));
 });
+
+// ── Mac export (mac/calendar-export → /srv/calendar/events.json) ──────────────────────────
+
+const fs = require('node:fs');
+const os = require('node:os');
+const pathMod = require('node:path');
+
+function macExport(events, calendars = [{ id: 'A1', name: 'Work', account: 'iCloud', color: '#cb30e0' }]) {
+  return {
+    generatedAt: at('2026-12-15T09:00:00Z'), timezone: 'UTC',
+    windowStart: at('2026-12-08T00:00:00Z'), windowEnd: at('2027-03-15T00:00:00Z'),
+    calendars, events,
+  };
+}
+const macEv = (title, s, e, extra = {}) => ({ uid: title, title, location: null, url: null, allDay: false, start: at(s), end: at(e), busy: true, calendar: 'Work', color: '#cb30e0', ...extra });
+
+function tmpExport(t, body) {
+  const dir = fs.mkdtempSync(pathMod.join(os.tmpdir(), 'calexp-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = pathMod.join(dir, 'events.json');
+  if (body !== undefined) fs.writeFileSync(file, typeof body === 'string' ? body : JSON.stringify(body));
+  return file;
+}
+const setMtime = (file, ms) => fs.utimesSync(file, new Date(ms), new Date(ms));
+const quiet = (t) => { const orig = console.error; console.error = () => {}; t.after(() => { console.error = orig; }); };
+
+test('Mac export: fresh file is served, filtered to the window, extra fields dropped', async (t) => {
+  const { CalendarStore } = require('../lib/modules/calendar.js');
+  const file = tmpExport(t, macExport([
+    macEv('before', '2026-12-14T10:00:00Z', '2026-12-14T11:00:00Z'),
+    macEv('standup', '2026-12-15T09:00:00Z', '2026-12-15T09:15:00Z', { notes: 'secret', attendees: ['x'] }),
+    macEv('spans midnight', '2026-12-14T23:00:00Z', '2026-12-15T01:00:00Z'),
+    { ...macEv('holiday', '2026-12-15T00:00:00Z', '2026-12-16T00:00:00Z'), allDay: true, date: '2026-12-15', endDate: '2026-12-16', busy: false },
+    macEv('after', '2026-12-16T10:00:00Z', '2026-12-16T11:00:00Z'),
+    macEv('unknown calendar', '2026-12-15T12:00:00Z', '2026-12-15T13:00:00Z', { calendar: 'Nope' }),
+    macEv('bad times', '2026-12-15T12:00:00Z', '2026-12-15T11:00:00Z'),
+  ]));
+  const now = at('2026-12-15T09:10:00Z');
+  setMtime(file, now - 5 * 60_000);
+  const store = new CalendarStore({ timezone: 'UTC', macExport: { path: file, maxAgeMinutes: 30 } }, { now: () => now });
+  const r = await store.events(at('2026-12-15T00:00:00Z'), at('2026-12-16T00:00:00Z'));
+  assert.deepEqual(r.events.map((e) => e.title), ['spans midnight', 'holiday', 'standup']);
+  assert.deepEqual(r.failed, []);
+  assert.deepEqual(r.calendars.map((c) => [c.name, c.color, c.ok, c.stale]), [['Work', '#cb30e0', true, false]]);
+  const standup = r.events.find((e) => e.title === 'standup');
+  assert.deepEqual(Object.keys(standup).sort(), ['allDay', 'busy', 'calendar', 'color', 'end', 'location', 'start', 'title', 'uid', 'url']);
+  const holiday = r.events.find((e) => e.title === 'holiday');
+  assert.equal(holiday.busy, false);
+  assert.equal(holiday.endDate, '2026-12-16');
+
+  // Outside the export window: nothing, not an error.
+  const later = await store.events(at('2027-06-01T00:00:00Z'), at('2027-06-15T00:00:00Z'));
+  assert.deepEqual(later.events, []);
+  assert.deepEqual(later.failed, []);
+});
+
+test('Mac export: older than maxAgeMinutes → stale, last data still served', async (t) => {
+  quiet(t);
+  const { CalendarStore, calendarGlance } = require('../lib/modules/calendar.js');
+  const file = tmpExport(t, macExport([macEv('standup', '2026-12-15T09:00:00Z', '2026-12-15T09:15:00Z')]));
+  const now = at('2026-12-15T09:10:00Z');
+  setMtime(file, now - 45 * 60_000);
+  const store = new CalendarStore({ timezone: 'UTC', macExport: { path: file, maxAgeMinutes: 30 } }, { now: () => now });
+  const r = await store.events(at('2026-12-15T00:00:00Z'), at('2026-12-16T00:00:00Z'));
+  assert.equal(r.events.length, 1);
+  assert.deepEqual(r.failed, ['Work']);
+  assert.equal(r.calendars[0].stale, true);
+  assert.match(r.calendars[0].error, /not updated for 45 min/);
+  const g = calendarGlance({ ...r, calendars: r.calendars.length }, { day: '2026-12-15', now, zone: 'UTC' });
+  assert.equal(g.status, 'degraded');
+});
+
+test('Mac export: missing file → placeholder calendar not updating; appears once written', async (t) => {
+  quiet(t);
+  const { CalendarStore, calendarGlance } = require('../lib/modules/calendar.js');
+  const file = tmpExport(t);
+  let now = at('2026-12-15T09:10:00Z');
+  const store = new CalendarStore({ timezone: 'UTC', macExport: { path: file } }, { now: () => now });
+  const from = at('2026-12-15T00:00:00Z');
+  const to = at('2026-12-16T00:00:00Z');
+  const a = await store.events(from, to);
+  assert.deepEqual(a.events, []);
+  assert.equal(a.calendars.length, 1);
+  assert.equal(a.calendars[0].error, 'export missing');
+  assert.equal(a.calendars[0].stale, false);
+  assert.equal(a.failed.length, 1);
+  const g = calendarGlance({ ...a, calendars: a.calendars.length }, { day: '2026-12-15', now, zone: 'UTC' });
+  assert.equal(g.status, 'down');
+
+  fs.writeFileSync(file, JSON.stringify(macExport([macEv('standup', '2026-12-15T09:00:00Z', '2026-12-15T09:15:00Z')])));
+  setMtime(file, now - 60_000);
+  const b = await store.events(from, to);
+  assert.deepEqual(b.failed, []);
+  assert.deepEqual(b.events.map((e) => e.title), ['standup']);
+
+  // Deleted later: keep serving the last good copy, marked stale.
+  fs.rmSync(file);
+  const c = await store.events(from, to);
+  assert.deepEqual(c.events.map((e) => e.title), ['standup']);
+  assert.deepEqual(c.failed, ['Work']);
+  assert.equal(c.calendars[0].stale, true);
+  assert.equal(c.calendars[0].error, 'export missing');
+});
+
+test('Mac export: malformed JSON keeps the last good data; a new good file recovers', async (t) => {
+  quiet(t);
+  const { CalendarStore } = require('../lib/modules/calendar.js');
+  const now = at('2026-12-15T09:10:00Z');
+  const file = tmpExport(t, macExport([macEv('standup', '2026-12-15T09:00:00Z', '2026-12-15T09:15:00Z')]));
+  setMtime(file, now - 60_000);
+  const store = new CalendarStore({ timezone: 'UTC', macExport: { path: file } }, { now: () => now });
+  const from = at('2026-12-15T00:00:00Z');
+  const to = at('2026-12-16T00:00:00Z');
+  assert.equal((await store.events(from, to)).events.length, 1);
+
+  fs.writeFileSync(file, '{"calendars": [');
+  setMtime(file, now - 30_000);
+  const b = await store.events(from, to);
+  assert.equal(b.events.length, 1);
+  assert.equal(b.calendars[0].error, 'malformed export');
+  assert.equal(b.calendars[0].stale, true);
+
+  fs.writeFileSync(file, JSON.stringify({ hello: 'world' }));
+  setMtime(file, now - 20_000);
+  assert.equal((await store.events(from, to)).calendars[0].error, 'not a calendar export');
+
+  fs.writeFileSync(file, JSON.stringify(macExport([macEv('review', '2026-12-15T10:00:00Z', '2026-12-15T11:00:00Z')])));
+  setMtime(file, now - 10_000);
+  const d = await store.events(from, to);
+  assert.deepEqual(d.failed, []);
+  assert.deepEqual(d.events.map((e) => e.title), ['review']);
+});
+
+test('Mac export: merged with an ICS feed, name clash renamed, both sorted together', async (t) => {
+  const { CalendarStore } = require('../lib/modules/calendar.js');
+  const now = at('2026-12-15T09:10:00Z');
+  const file = tmpExport(t, macExport([
+    macEv('mac early', '2026-12-15T08:00:00Z', '2026-12-15T08:30:00Z'),
+    macEv('mac late', '2026-12-15T15:00:00Z', '2026-12-15T16:00:00Z', { calendar: 'Home' }),
+  ], [
+    { id: 'A1', name: 'Work', account: 'iCloud', color: '#cb30e0' },
+    { id: 'B2', name: 'Home', account: 'Google', color: 'javascript:alert(1)' },
+  ]));
+  setMtime(file, now);
+  const feed = ics(['UID:1', 'SUMMARY:ics mid', 'DTSTART:20261215T120000Z', 'DTEND:20261215T130000Z']);
+  const fetchImpl = async () => ({ ok: true, status: 200, headers: new Map(), text: async () => feed });
+  const store = new CalendarStore({
+    timezone: 'UTC',
+    calendars: [{ name: 'Work', url: 'https://example.test/work.ics' }],
+    macExport: { path: file },
+  }, { fetchImpl, now: () => now });
+  const r = await store.events(at('2026-12-15T00:00:00Z'), at('2026-12-16T00:00:00Z'));
+  assert.deepEqual(r.events.map((e) => [e.title, e.calendar]), [
+    ['mac early', 'Work (mac)'], ['ics mid', 'Work'], ['mac late', 'Home'],
+  ]);
+  assert.deepEqual(r.calendars.map((c) => c.name), ['Work', 'Work (mac)', 'Home']);
+  assert.notEqual(r.calendars[2].color, 'javascript:alert(1)');
+  assert.deepEqual(r.failed, []);
+});
+
+test('validateCalendarConfig: macExport', () => {
+  assert.deepEqual(cal.validateCalendarConfig({ macExport: { path: '/srv/calendar/events.json', maxAgeMinutes: 30 } }), []);
+  assert.deepEqual(cal.validateCalendarConfig({ calendars: [], macExport: { path: '/srv/calendar/events.json' } }), []);
+  assert.ok(cal.validateCalendarConfig({}).length);
+  assert.ok(cal.validateCalendarConfig({ macExport: { path: 'events.json' } }).length);
+  assert.ok(cal.validateCalendarConfig({ macExport: { path: '/x', maxAgeMinutes: 0 } }).length);
+  assert.ok(cal.validateCalendarConfig({ macExport: 'yes' }).length);
+});

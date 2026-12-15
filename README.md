@@ -27,6 +27,8 @@ Only features with a block in `config.js` appear. Personal areas (Oura, fitness,
 
 Read-only. Feeds are fetched by the server every 10 minutes (`refreshMinutes`). Recurring events, time zones, moved or cancelled instances and all-day events are handled. The links are secrets: they stay in `config.js` and never reach the browser. When a feed fails, its last good copy is kept and the Today card says it isn't updating. Google refreshes its secret address only every few hours, so new Google events can take that long to show up.
 
+Without published links: `calendar.macExport` reads the file the Mac pushes (`mac/calendar-export`, EventKit), which holds every calendar the Mac's Calendar app shows, Exchange and subscriptions included. It is reread when it changes; when it is missing, malformed or older than `maxAgeMinutes` (default 30), those calendars show as not updating and the last good copy is kept. It covers 7 days back to 90 days ahead; the page's arrows beyond that show an empty range. Notes, attendees, organiser and alarms never leave the Mac. Mac-side setup: `mac/README.md` → "Calendar pipeline (Mac side)". ICS feeds and the Mac export can be mixed; a Mac calendar whose name matches a feed gets " (mac)".
+
 ## Prerequisites
 
 - Node.js 20+ (Ubuntu 24: `apt install nodejs npm`)

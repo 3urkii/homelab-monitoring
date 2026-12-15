@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>wtf.burkii.calendar-push</string>
+    <!-- The exporter runs directly so the Calendars grant belongs to it, then execs push.sh. -->
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/burkii/.calendar-export/calendar-export</string>
+        <string>--out</string>
+        <string>/Users/burkii/.calendar-export/events.json</string>
+        <string>--then</string>
+        <string>/bin/zsh</string>
+        <string>/Users/burkii/.calendar-export/push.sh</string>
+    </array>
+    <key>StartInterval</key>
+    <integer>600</integer>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>ProcessType</key>
+    <string>Background</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>/Users/burkii/.calendar-export/push.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/burkii/.calendar-export/push.log</string>
+</dict>
+</plist>

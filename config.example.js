@@ -178,7 +178,14 @@ module.exports = {
   // - refreshMinutes: optional, how often each feed is re-downloaded (default 10).
   //   Google's secret address itself only updates every few hours on Google's side.
   // - cfAccessEmails: optional, same meaning as in the oura block.
+  // - macExport: optional, instead of or alongside ICS links: every calendar the Mac's
+  //   Calendar app has (iCloud, Google, Exchange, subscriptions), pushed every 10 minutes by
+  //   mac/calendar-export (see mac/README.md "Calendar pipeline"). path: the pushed file;
+  //   maxAgeMinutes (default 30): older than this, its calendars show as "not updating" and
+  //   the last copy keeps serving. Covers 7 days back to 90 days ahead. With macExport set,
+  //   calendars[] may be left out.
   // calendar: {
+  //   // macExport: { path: "/srv/calendar/events.json", maxAgeMinutes: 30 },
   //   calendars: [
   //     { name: "personal", url: "https://calendar.google.com/calendar/ical/REPLACE_ME/basic.ics", color: "cyan" },
   //     { name: "family",   url: "webcal://p01-caldav.icloud.com/published/2/REPLACE_ME",       color: "pink" },

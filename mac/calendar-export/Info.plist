@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>wtf.burkii.calendar-export</string>
+    <key>CFBundleName</key>
+    <string>calendar-export</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>calendar-export copies your calendar events (titles, times, locations, links; never notes, attendees or alarms) to your homelab dashboard.</string>
+    <key>NSCalendarsUsageDescription</key>
+    <string>calendar-export copies your calendar events (titles, times, locations, links; never notes, attendees or alarms) to your homelab dashboard.</string>
+</dict>
+</plist>
