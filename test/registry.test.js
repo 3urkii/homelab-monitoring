@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { makeInstance, setupModules, buildNav, buildToday } = require('../lib/registry.js');
+const { makeInstance, setupModules, buildNav, buildToday, buildBrief } = require('../lib/registry.js');
 const { isAllowed } = require('../lib/access.js');
 const MODULES = require('../lib/modules/index.js');
 
@@ -70,6 +70,27 @@ test('buildToday runs glances, survives failures and slow modules, and gates per
   assert.ok(cards.mine);
   const stranger = await buildToday(instances, req({ email: 'x@example.com' }), { timeoutMs: 50 });
   assert.equal(stranger.areas.find((a) => a.id === 'me'), undefined);
+});
+
+test('buildBrief runs briefs, survives failures and slow modules, and gates personal data', async () => {
+  const instances = [
+    makeInstance(def('ok', 'home'), { brief: () => ({ n: 1 }) }),
+    makeInstance(def('boom', 'home'), { brief: () => { throw new Error('kaput'); } }),
+    makeInstance(def('slow', 'lab'), { brief: () => new Promise((r) => setTimeout(() => r({ late: true }), 200)) }),
+    makeInstance(def('none', 'lab'), { brief: () => null }),
+    makeInstance(def('noBrief', 'lab'), { glance: () => ({ status: 'up' }) }),
+    makeInstance(def('mine', 'me'), { brief: () => ({ x: 1 }), access: ['me@example.com'] }),
+  ];
+  const brief = await buildBrief(instances, req(), { timeoutMs: 50 });
+  assert.equal(typeof brief.generatedAt, 'number');
+  assert.deepEqual(brief.modules.ok, { n: 1 });
+  assert.deepEqual(brief.modules.boom, { error: 'kaput' });
+  assert.deepEqual(brief.modules.slow, { error: 'timed out' });
+  assert.equal('none' in brief.modules, false);
+  assert.equal('noBrief' in brief.modules, false);
+  assert.deepEqual(brief.modules.mine, { x: 1 });
+  const stranger = await buildBrief(instances, req({ email: 'x@example.com' }), { timeoutMs: 50 });
+  assert.equal('mine' in stranger.modules, false);
 });
 
 test('every module has a unique id, a known area and a title', () => {
