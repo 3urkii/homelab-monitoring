@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en" data-style="calm">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>calendar — burkii.home</title>
+<link rel="icon" href="/favicon.ico">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="calendar">
+<meta name="theme-color" content="#282a36">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+<script>(function(){try{var t=localStorage.getItem('homelab.theme');if(!t||t==='auto'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dracula':'catppuccin-latte';}if(t&&t!=='dracula')document.documentElement.setAttribute('data-theme',t);}catch(e){}}());</script>
+<link rel="stylesheet" href="/theme.css">
+<style>
+body { background: var(--bg); color: var(--fg); font-family: var(--font-display); min-height: 100vh; overflow-x: hidden; }
+* { min-width: 0; }
+main { max-width: 860px; margin: 0 auto; padding: 1.25rem max(1rem, env(safe-area-inset-left)) 4rem max(1rem, env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 1.25rem; }
+
+.sync-chip { font-family: var(--font-ui); font-size: 0.72rem; color: var(--comment); border: 1px solid var(--current-line); border-radius: 999px; padding: 0.2rem 0.7rem; display: inline-flex; align-items: center; gap: 0.5ch; white-space: nowrap; }
+.sync-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--comment); }
+.sync-chip[data-state="fresh"] .dot { background: var(--green); }
+.sync-chip[data-state="stale"] .dot { background: var(--yellow); }
+.sync-chip[data-state="old"] .dot { background: var(--red); }
+
+.toolbar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.toolbar .range { font-weight: 600; margin-right: auto; }
+.btn { background: var(--surface); color: var(--fg); border: 1px solid var(--current-line); border-radius: var(--radius); height: 2.1rem; padding: 0 0.8rem; font: inherit; font-size: 0.9rem; cursor: pointer; }
+.btn:hover { border-color: var(--comment); }
+.btn.icon { width: 2.1rem; padding: 0; }
+
+.legend { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.cal-toggle { display: inline-flex; align-items: center; gap: 0.45rem; background: none; color: var(--fg); border: 1px solid var(--current-line); border-radius: 999px; padding: 0.25rem 0.75rem; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.cal-toggle .swatch { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.cal-toggle[aria-pressed="false"] { color: var(--comment); opacity: 0.6; }
+.cal-toggle[aria-pressed="false"] .swatch { background: none; box-shadow: inset 0 0 0 1.5px var(--c); }
+.cal-toggle .warn { color: var(--yellow); font-size: 0.8rem; }
+
+.notice { border: 1px solid var(--current-line); border-radius: var(--radius); padding: 0.8rem 1rem; color: var(--comment); }
+.notice.error { color: var(--red); }
+
+.agenda { display: flex; flex-direction: column; gap: 1.25rem; }
+.day h2 { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--comment); margin: 0 0 0.5rem; display: flex; gap: 0.6ch; align-items: baseline; }
+.day[data-today] h2 { color: var(--fg); }
+.day[data-today] h2 .rel { color: var(--pink); }
+.day .free { color: var(--comment); font-size: 0.9rem; padding: 0.3rem 0; }
+.events { display: flex; flex-direction: column; gap: 0.4rem; }
+.allday { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+.allday .chip { background: color-mix(in srgb, var(--c) 18%, var(--surface)); border-left: 3px solid var(--c); border-radius: 6px; padding: 0.25rem 0.6rem; font-size: 0.88rem; }
+.allday .chip .dim { color: var(--comment); }
+
+.ev { display: grid; grid-template-columns: 6.5rem 1fr; gap: 0.75rem; align-items: start; background: var(--surface); border: 1px solid var(--current-line); border-left: 3px solid var(--c); border-radius: var(--radius); padding: 0.55rem 0.8rem; }
+.ev .when { font-variant-numeric: tabular-nums; font-size: 0.9rem; color: var(--comment); white-space: nowrap; }
+.ev .when strong { color: var(--fg); font-weight: 600; }
+.ev .what { display: flex; flex-direction: column; gap: 0.15rem; }
+.ev .title { font-weight: 500; overflow-wrap: anywhere; }
+.ev .title a { color: inherit; }
+.ev .meta { font-size: 0.82rem; color: var(--comment); overflow-wrap: anywhere; }
+.ev[data-past] { opacity: 0.5; }
+.ev[data-now] { border-color: var(--c); box-shadow: 0 0 0 1px var(--c); }
+.ev[data-now] .when::after { content: 'now'; display: block; color: var(--c); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.1em; }
+.ev[data-free] .title { font-style: italic; }
+
+@media (max-width: 520px) {
+  main { padding-top: 1rem; }
+  .ev { grid-template-columns: 1fr; gap: 0.2rem; }
+}
+</style>
+<link rel="stylesheet" href="/responsive.css">
+<script src="/responsive.js"></script>
+<script src="/theme.js" defer></script>
+<script src="/shell.js" defer></script>
+</head>
+<body data-page="calendar">
+<header class="page-header page-header--sub">
+  <a class="back-btn" href="/" aria-label="back to dashboard">&larr;</a>
+  <span class="brand brand--compact">
+    <span class="brand-mark">burkii</span><span class="brand-sub">/calendar</span>
+  </span>
+  <div class="header-tools">
+    <span class="sync-chip" id="syncChip" data-state="unknown"><span class="dot"></span><span id="syncText">loading…</span></span>
+  </div>
+  <div class="header-chrome">
+    <div class="clock"><span class="prompt">$</span><span data-clock-h>--</span><span class="colon">:</span><span data-clock-m>--</span></div>
+    <div data-theme-mount></div>
+  </div>
+</header>
+
+<main>
+  <div class="toolbar">
+    <span class="range" id="range">—</span>
+    <button class="btn icon" type="button" id="prev" aria-label="previous two weeks">&lsaquo;</button>
+    <button class="btn" type="button" id="today">Today</button>
+    <button class="btn icon" type="button" id="next" aria-label="next two weeks">&rsaquo;</button>
+  </div>
+  <div class="legend" id="legend"></div>
+  <div class="notice" id="notice" hidden></div>
+  <div class="agenda" id="agenda" aria-live="polite"></div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  const SPAN_DAYS = 14;
+  const HIDDEN_KEY = 'calendar.hidden';
+  const DAY_MS = 86_400_000;
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const colorVar = (c) => (/^#/.test(c) ? c : `var(--${c})`);
+  const hm = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : null);
+
+  let from = midnight(new Date());
+  let data = null;
+  let hidden = new Set();
+  try { hidden = new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]')); } catch { /* ignore */ }
+
+  function renderLegend() {
+    $('legend').innerHTML = (data?.calendars || []).map((c) => `
+      <button class="cal-toggle" type="button" data-cal="${esc(c.name)}" aria-pressed="${!hidden.has(c.name)}" style="--c:${esc(colorVar(c.color))}"
+        title="${c.error ? esc(`not updating: ${c.error}`) : ''}">
+        <span class="swatch"></span>${esc(c.name)}${c.error ? ' <span class="warn">!</span>' : ''}
+      </button>`).join('');
+  }
+
+  function renderSync() {
+    const chip = $('syncChip');
+    const cals = data?.calendars || [];
+    const bad = cals.filter((c) => c.error);
+    if (!cals.length) { chip.dataset.state = 'unknown'; $('syncText').textContent = '—'; return; }
+    if (!bad.length) {
+      chip.dataset.state = 'fresh';
+      const oldest = Math.min(...cals.map((c) => c.fetchedAt || Date.now()));
+      const mins = Math.round((Date.now() - oldest) / 60000);
+      $('syncText').textContent = mins < 1 ? 'synced just now' : `synced ${mins} min ago`;
+      chip.title = '';
+    } else {
+      chip.dataset.state = bad.length === cals.length ? 'old' : 'stale';
+      $('syncText').textContent = `${bad.length} not updating`;
+      chip.title = bad.map((c) => `${c.name}: ${c.error}`).join('\n');
+    }
+  }
+
+  // Which local days an event covers within the shown range.
+  function daysOf(e) {
+    if (e.allDay) {
+      const out = [];
+      for (let d = new Date(`${e.date}T00:00`); ymd(d) < e.endDate; d = addDays(d, 1)) out.push(ymd(d));
+      return out.length ? out : [e.date];
+    }
+    const out = [];
+    const last = e.end > e.start ? new Date(e.end - 1) : new Date(e.start);
+    for (let d = midnight(new Date(e.start)); d <= last; d = addDays(d, 1)) out.push(ymd(d));
+    return out;
+  }
+
+  function timeLabel(e, day) {
+    const sDay = ymd(new Date(e.start));
+    const eDay = ymd(new Date(Math.max(e.start, e.end - 1)));
+    if (e.end === e.start) return `<strong>${hm(e.start)}</strong>`;
+    if (sDay === day && eDay === day) return `<strong>${hm(e.start)}</strong> – ${hm(e.end)}`;
+    if (sDay === day) return `<strong>${hm(e.start)}</strong> →`;
+    if (eDay === day) return `→ <strong>${hm(e.end)}</strong>`;
+    return 'all day';
+  }
+
+  function renderAgenda() {
+    const now = Date.now();
+    const todayYmd = ymd(new Date());
+    const tomorrowYmd = ymd(addDays(new Date(), 1));
+    const byDay = new Map();
+    for (let i = 0; i < SPAN_DAYS; i++) byDay.set(ymd(addDays(from, i)), { allDay: [], timed: [] });
+    for (const e of data?.events || []) {
+      if (hidden.has(e.calendar)) continue;
+      for (const d of daysOf(e)) {
+        const bucket = byDay.get(d);
+        if (bucket) (e.allDay ? bucket.allDay : bucket.timed).push(e);
+      }
+    }
+    let html = '';
+    let any = false;
+    for (const [day, { allDay, timed }] of byDay) {
+      const isToday = day === todayYmd;
+      if (!allDay.length && !timed.length && !isToday) continue;
+      any = true;
+      const date = new Date(`${day}T00:00`);
+      const rel = isToday ? 'Today' : day === tomorrowYmd ? 'Tomorrow' : '';
+      const label = date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+      html += `<section class="day"${isToday ? ' data-today' : ''}>
+        <h2>${rel ? `<span class="rel">${rel}</span> ·` : ''} <span>${esc(label)}</span></h2>`;
+      if (allDay.length) {
+        html += `<div class="allday">${allDay.map((e) => {
+          const multi = daysOf(e).length > 1;
+          return `<span class="chip" style="--c:${esc(colorVar(e.color))}">${esc(e.title)}${multi ? ` <span class="dim">· until ${esc(addDays(new Date(`${e.endDate}T00:00`), -1).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}</span>` : ''}</span>`;
+        }).join('')}</div>`;
+      }
+      if (timed.length) {
+        html += `<div class="events">${timed.map((e) => {
+          const url = safeUrl(e.url);
+          const attrs = [
+            e.end <= now && e.end > 0 && !(e.start === e.end && e.start > now) ? 'data-past' : '',
+            e.start <= now && e.end > now ? 'data-now' : '',
+            e.busy === false ? 'data-free' : '',
+          ].filter(Boolean).join(' ');
+          return `<div class="ev" ${attrs} style="--c:${esc(colorVar(e.color))}">
+            <div class="when">${timeLabel(e, day)}</div>
+            <div class="what">
+              <span class="title">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(e.title)}</a>` : esc(e.title)}</span>
+              <span class="meta">${[e.location, e.calendar].filter(Boolean).map(esc).join(' · ')}</span>
+            </div>
+          </div>`;
+        }).join('')}</div>`;
+      } else if (!allDay.length) {
+        html += `<div class="free">Nothing scheduled.</div>`;
+      }
+      html += `</section>`;
+    }
+    if (!any) html = `<div class="notice">Nothing in these two weeks.</div>`;
+    $('agenda').innerHTML = html;
+
+    const end = addDays(from, SPAN_DAYS - 1);
+    const fmt = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    $('range').textContent = `${fmt(from)} – ${fmt(end)}`;
+  }
+
+  function render() {
+    renderLegend();
+    renderSync();
+    renderAgenda();
+  }
+
+  let loadSeq = 0;
+  async function load() {
+    const seq = ++loadSeq;
+    const start = from.getTime();
+    const end = addDays(from, SPAN_DAYS).getTime();
+    try {
+      const r = await fetch(`/api/calendar/events?start=${start}&end=${end}`, { cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status === 403 ? 'not allowed' : `HTTP ${r.status}`);
+      const json = await r.json();
+      if (seq !== loadSeq) return;
+      data = json;
+      $('notice').hidden = true;
+      render();
+    } catch (err) {
+      if (seq !== loadSeq) return;
+      $('notice').hidden = false;
+      $('notice').className = 'notice error';
+      $('notice').textContent = `Couldn't load calendars: ${err.message}`;
+    }
+  }
+
+  $('legend').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cal]');
+    if (!b) return;
+    const name = b.dataset.cal;
+    if (hidden.has(name)) hidden.delete(name); else hidden.add(name);
+    try { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...hidden])); } catch { /* private mode */ }
+    render();
+  });
+  $('prev').addEventListener('click', () => { from = addDays(from, -SPAN_DAYS); load(); });
+  $('next').addEventListener('click', () => { from = addDays(from, SPAN_DAYS); load(); });
+  $('today').addEventListener('click', () => { from = midnight(new Date()); load(); });
+
+  load();
+  setInterval(load, 5 * 60_000);
+  setInterval(() => { if (data) { renderSync(); renderAgenda(); } }, 60_000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+}());
+</script>
+</body>
+</html>
