@@ -418,8 +418,9 @@ Changes to what the pages and widget *show* (`lib/g2_pages.js`, `lib/g2_widget.j
 
 - **Training:** log sets as reps or timed holds, with a progression level (tuck, straddle, full…), assistance or load, and a note. A chart shows the best set per session for each exercise.
 - **Food:** search about 8,400 foods from USDA SR Legacy (public domain) and log amounts in grams or household measures. Each entry stores its nutrient totals, so exports stand on their own.
+- **My foods:** save any USDA food under your own name and portion, enter a product from its label, or scan its barcode. A scan photographs the barcode with the phone camera, reads it in the browser, and looks the number up on Open Food Facts through the dashboard server. Only the barcode number leaves the homelab. Scanned values have to be confirmed against the package before saving: values far from a similar USDA food, above anything in the USDA table, or calories that don't match the macros are marked. Nutrients a label doesn't list are filled from a USDA food you pick. Set `barcodeLookup: false` to keep the page fully offline.
 - **Nutrient gaps:** average intake over 7–90 days against US recommended daily amounts for the chosen sex and age, with likely gaps and borderline nutrients flagged.
-- **Data:** a JSON backup and CSV exports, plus an import that restores a backup (including one from the earlier Claude artifact version).
+- **Data:** a JSON backup (log and saved foods) and CSV exports, plus an import that restores a backup (including one from the earlier Claude artifact version).
 
 Enable it with a `fitness` block in `config.js` (see `config.example.js`). The log lives in SQLite at `data/fitness.db` unless `dbPath` says otherwise, so the LXC's normal backups cover it. `cfAccessEmails` works as it does for Oura: requests through Cloudflare Access are allowed only for the listed emails.
 

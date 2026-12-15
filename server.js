@@ -951,6 +951,7 @@ function main() {
       cfAccessEmails: config.fitness.cfAccessEmails,
       pagePath: path.join(__dirname, 'private', 'fitness.html'),
       foodsPath: path.join(__dirname, 'private', 'fitness-foods.json.gz'),
+      barcodeLookup: config.fitness.barcodeLookup !== false,
     });
   }
 
