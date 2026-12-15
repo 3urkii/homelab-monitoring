@@ -15,7 +15,7 @@
   function esc(s) {
     return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   }
-  const hm = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const hm = window.BriefText.hm;
   function localDay(d = new Date()) {
     const p = (n) => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
@@ -26,26 +26,7 @@
     if (!h) return `${m} min`;
     return m ? `${h}h ${String(m).padStart(2, '0')}m` : `${h}h`;
   }
-  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
-  function greeting(now) {
-    const h = now.getHours();
-    return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-  }
-
-  function summarySentence(cal, now) {
-    const g = greeting(new Date(now));
-    if (!cal || cal.error) return `${g}.`;
-    const events = cal.events || [];
-    const left = events.filter((e) => e.end > now);
-    const next = events.find((e) => e.start > now);
-    if (!events.length) return `${g}. Clear day.`;
-    if (!left.length) return `${g}. Nothing else today.`;
-    const started = events.some((e) => e.start <= now);
-    if (!started) return `${g}. ${plural(left.length, 'meeting')}, first at ${hm(next.start)}.`;
-    if (!next) return `${g}. ${plural(left.length, 'meeting')} left, on now.`;
-    return `${g}. ${plural(left.length, 'meeting')} left, next at ${hm(next.start)}.`;
-  }
+  const { greeting, summarySentence, weatherNote } = window.BriefText;
 
   function until(ms) {
     const min = Math.max(1, Math.round(ms / 60_000));
@@ -68,7 +49,7 @@
     const labels = (w.hours || []).map((x, i) =>
       `<span>${i % 3 === 0 ? String(x.h).padStart(2, '0') : ''}</span>`).join('');
     const cols = `style="grid-template-columns:repeat(${(w.hours || []).length || 1},1fr)"`;
-    return `<a class="brief-card brief-weather" href="#" data-action="weather"${w.stale ? ' data-stale="1"' : ''}>
+    return `<a class="brief-card brief-weather" href="#" data-action="weather">
       <div class="wx-row">
         <span class="wx-icon" aria-hidden="true">${icon}</span>
         <span class="brief-big">${esc(deg(w.temp))}</span>
@@ -78,6 +59,7 @@
         </div>
         <div class="wx-side">${rain}</div>
       </div>
+      ${weatherNote(w) ? `<div class="wx-note dim">${esc(weatherNote(w))}</div>` : ''}
       ${bars ? `<div class="wx-bars" ${cols} aria-hidden="true">${bars}</div><div class="wx-hours" ${cols} aria-hidden="true">${labels}</div>` : ''}
     </a>`;
   }
@@ -122,7 +104,7 @@
         <span class="ev-title">${esc(e.title)}${meta ? ` <span class="dim">· ${meta}</span>` : ''}</span>${tag || '<span></span>'}
       </div>`);
     }
-    if (!events.length && !(c.allDay || []).length) rows.push(`<div class="ev"><span class="ev-t"></span><span class="dim">Nothing scheduled today</span><span></span></div>`);
+    if (!events.length && !(c.allDay || []).length && !c.failed?.length) rows.push(`<div class="ev"><span class="ev-t"></span><span class="dim">Nothing scheduled today</span><span></span></div>`);
     if (c.tomorrow) {
       const t = c.tomorrow;
       rows.push(`<div class="ev tomorrow"><span class="ev-t">tomorrow</span><span class="dim">${t.allDay ? '' : `${hm(t.start)} `}${esc(t.title)}</span><span></span></div>`);

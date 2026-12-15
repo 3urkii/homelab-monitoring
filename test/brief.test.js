@@ -103,3 +103,28 @@ test('weather: no hourly block', () => {
   assert.equal(b.rain, null);
   assert.equal(M.weather.weatherBrief({}), null);
 });
+
+// Page text (public/brief-text.js, shared by the browser and these tests). Times in UTC here.
+process.env.TZ = 'UTC';
+const { summarySentence, weatherNote } = require('../public/brief-text.js');
+const day = (title, s, e) => ({ title, start: at(s), end: at(e) });
+const morning = at('2026-12-15T08:00:00Z');
+
+test('summary: meetings ahead, clear day, all done', () => {
+  const events = [day('Standup', '2026-12-15T09:30:00Z', '2026-12-15T09:45:00Z'), day('Review', '2026-12-15T14:00:00Z', '2026-12-15T15:00:00Z')];
+  assert.equal(summarySentence({ events, failed: [] }, morning), 'Good morning. 2 meetings, first at 09:30.');
+  assert.equal(summarySentence({ events: [], failed: [] }, morning), 'Good morning. Clear day.');
+  assert.equal(summarySentence({ events, failed: [] }, at('2026-12-15T16:00:00Z')), 'Good afternoon. Nothing else today.');
+});
+
+test('summary: a calendar that is not updating never reads as a free day', () => {
+  assert.equal(summarySentence({ events: [], failed: ['work'] }, morning), 'Good morning. Calendar not updating.');
+  const events = [day('Standup', '2026-12-15T09:30:00Z', '2026-12-15T09:45:00Z')];
+  assert.equal(summarySentence({ events, failed: ['work'] }, morning), "Good morning. 1 meeting, first at 09:30. Some calendars aren't updating.");
+  assert.equal(summarySentence({ events, failed: ['work'] }, at('2026-12-15T16:00:00Z')), "Good afternoon. Some calendars aren't updating.");
+});
+
+test('weather note: a stale forecast says so', () => {
+  assert.equal(weatherNote({ stale: true }), 'cached forecast, not updating');
+  assert.equal(weatherNote({ stale: false }), '');
+});
