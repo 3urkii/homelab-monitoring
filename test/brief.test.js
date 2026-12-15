@@ -55,3 +55,51 @@ test('oura: no nights', () => {
   assert.equal(b.night, null);
   assert.equal(b.hrvDelta, null);
 });
+
+// Open-Meteo shape: hourly times are location-local "YYYY-MM-DDTHH:00"; utcOffsetS 0 here.
+function forecast() {
+  const time = [];
+  const pct = [];
+  for (const d of ['2026-12-15', '2026-12-16']) {
+    for (let h = 0; h < 24; h++) {
+      time.push(`${d}T${String(h).padStart(2, '0')}:00`);
+      pct.push(h >= 15 && h <= 18 && d === '2026-12-15' ? 70 : 10);
+    }
+  }
+  return {
+    utcOffsetS: 0,
+    current: { temperature_2m: 6.4, apparent_temperature: 3.2, weather_code: 3, is_day: 1 },
+    daily: { temperature_2m_max: [9.2], temperature_2m_min: [1.8] },
+    hourly: { time, precipitation_probability: pct },
+  };
+}
+
+test('weather: morning window to 19:00', () => {
+  const b = M.weather.weatherBrief(forecast(), at('2026-12-15T08:20:00Z'));
+  assert.equal(b.temp, 6);
+  assert.equal(b.feels, 3);
+  assert.equal(b.hi, 9);
+  assert.equal(b.lo, 2);
+  assert.equal(b.label, 'overcast');
+  assert.equal(b.hours.length, 12);
+  assert.equal(b.hours[0].h, 8);
+  assert.equal(b.hours.at(-1).h, 19);
+  assert.deepEqual(b.rain, { fromHour: 15, pct: 70 });
+});
+
+test('weather: evening window crosses midnight', () => {
+  const b = M.weather.weatherBrief(forecast(), at('2026-12-15T21:05:00Z'));
+  assert.equal(b.hours.length, 12);
+  assert.equal(b.hours[0].h, 21);
+  assert.equal(b.hours.at(-1).h, 8);
+  assert.equal(b.rain, null);
+});
+
+test('weather: no hourly block', () => {
+  const w = forecast();
+  delete w.hourly;
+  const b = M.weather.weatherBrief(w, at('2026-12-15T08:20:00Z'));
+  assert.deepEqual(b.hours, []);
+  assert.equal(b.rain, null);
+  assert.equal(M.weather.weatherBrief({}), null);
+});
