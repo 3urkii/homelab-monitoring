@@ -431,8 +431,23 @@ function mockWeather() {
       sunrise,
       sunset,
     },
+    hourly: mockHourly(today),
+    utcOffsetS: -now.getTimezoneOffset() * 60,
     fetchedAt: Date.now(),
   };
+}
+// Two days of hourly rain chance in local time, wet mid-afternoon today.
+function mockHourly(today) {
+  const p = (n) => String(n).padStart(2, '0');
+  const time = [];
+  const precipitation_probability = [];
+  for (let i = 0; i < 48; i++) {
+    const d = new Date(today);
+    d.setHours(i);
+    time.push(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:00`);
+    precipitation_probability.push(i >= 15 && i <= 18 ? [55, 70, 65, 50][i - 15] : 5 + ((i * 7) % 20));
+  }
+  return { time, precipitation_probability, weather_code: time.map(() => 3) };
 }
 app.get('/api/weather', (_req, res) => res.json(mockWeather()));
 
@@ -743,6 +758,42 @@ registerFitnessRoutes(app, devFitness, {
 // glance builder is the same function production uses; only its inputs are mocked.
 const M = Object.fromEntries(require('./lib/modules/index.js').map((m) => [m.id, m]));
 const { requestDay } = require('./lib/day.js');
+// Calendar mock: a day built around the current time (one past, one soon, two later, tomorrow).
+function mockCalendarState() {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const at = (dayOff, h, m = 0) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + dayOff, h, m).getTime();
+  const soon = Math.ceil((Date.now() + 20 * 60_000) / 300_000) * 300_000;
+  const p = (n) => String(n).padStart(2, '0');
+  const ymd = (t) => { const d = new Date(t); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+  const ev = (title, s, e, location = null) => ({ title, start: s, end: e, allDay: false, location, calendar: 'work' });
+  return {
+    calendars: [{ name: 'work', color: 'cyan' }],
+    failed: [],
+    events: [
+      { title: 'Mom\'s birthday', start: at(0, 0), end: at(1, 0), allDay: true, date: ymd(at(0, 0)), endDate: ymd(at(1, 0)), calendar: 'home' },
+      ev('Gym', Date.now() - 2 * 3_600_000, Date.now() - 3_600_000),
+      ev('Team standup', soon, soon + 15 * 60_000, 'Zoom'),
+      ev('1:1 with Sam', soon + 2 * 3_600_000, soon + 2.5 * 3_600_000),
+      ev('Design review', soon + 4 * 3_600_000, soon + 5 * 3_600_000, 'Room 4B'),
+      ev('Dentist', at(1, 9), at(1, 10)),
+    ].sort((a, b) => a.start - b.start),
+  };
+}
+// Oura mock nights, used only when no real push dir is present.
+function mockNights() {
+  const p = (n) => String(n).padStart(2, '0');
+  return Array.from({ length: 8 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - 7 + i);
+    const wake = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 7, 21).getTime() / 1000;
+    return {
+      ymd: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`,
+      startUnix: wake - 7.55 * 3600, endUnix: wake,
+      asleepMin: 432, efficiency: 91, hrv: [40, 42, 44, 46, 38, 41, 43, 48][i], rhr: 54,
+    };
+  });
+}
 const devModules = [
   makeInstance(M.oura, {
     nav: [{ href: '/oura', label: 'sleep' }],
@@ -750,9 +801,18 @@ const devModules = [
       try { return M.oura.ouraGlance(devOura.nights(), devOura.activity(), requestDay(req)); }
       catch (err) { if (err.code === 'ENOENT') return { status: 'idle', lines: [[{ dim: 'no Oura data (set OURA_DIR)' }]] }; throw err; }
     },
+    brief: (req) => {
+      try { return M.oura.ouraBrief(devOura.nights(), requestDay(req)); }
+      catch (err) { if (err.code === 'ENOENT') return M.oura.ouraBrief(mockNights(), requestDay(req)); throw err; }
+    },
+  }),
+  makeInstance(M.calendar, {
+    nav: [{ href: '/calendar' }],
+    glance: (req) => M.calendar.calendarGlance({ ...mockCalendarState(), calendars: 1 }, { day: requestDay(req), zone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+    brief: (req) => M.calendar.calendarBrief(mockCalendarState(), { day: requestDay(req), zone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   }),
   makeInstance(M.fitness, { nav: [{ href: '/fitness' }], glance: (req) => M.fitness.fitnessGlance(devFitness.log(), requestDay(req)) }),
-  makeInstance(M.weather, { glance: () => M.weather.weatherGlance(mockWeather()) }),
+  makeInstance(M.weather, { glance: () => M.weather.weatherGlance(mockWeather()), brief: () => M.weather.weatherBrief(mockWeather()) }),
   makeInstance(M.lights, { nav: [{ href: '/lights' }], glance: () => M.lights.lightsGlance(lightsState, true) }),
   makeInstance(M.camera, { glance: () => M.camera.cameraGlance(devCamera.status()) }),
   makeInstance(M.chat, { nav: [{ href: '/chat' }], glance: () => M.chat.chatGlance(true, { model: 'dev-mock' }) }),

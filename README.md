@@ -4,7 +4,7 @@ Personal home dashboard (burkii.home): sleep and training, lights, TV and camera
 
 ## Today and the areas
 
-The landing page is **Today**: one card per enabled feature, grouped into four areas.
+The landing page is **Today**, a daily brief: a one-line summary of the day ("3 meetings, first at 09:30"), the weather with hourly rain bars to 19:00 (at least 12 hours), last night's sleep (time asleep, bed to wake, efficiency, HRV against the last 7 nights, resting heart rate) and today's agenda with the current or next meeting highlighted. It comes from `/api/brief`, where the calendar, Oura and weather modules each add a `brief()` next to their card. Anything down or degraded gets its own red line; everything else is one summary line, and **More** opens one card per enabled feature, grouped into four areas.
 
 | Area | Cards |
 |---|---|
@@ -466,10 +466,11 @@ The food table ships as `private/fitness-foods.json.gz` (about 0.5 MB) and is se
 See `docs/superpowers/specs/2026-04-15-homelab-dashboard-design.md` for the design document.
 
 - `server.js` — config validation, shared services (storage, poller, alerts, Home Assistant client), rollup job, and the module registry
-- `lib/registry.js` — module registry: mounts each module, serves the menu (`/api/modules`) and the Today cards (`/api/today`)
-- `lib/modules/` — one file per feature (routes + menu entries + Today card); `index.js` lists them. To add a feature, add a file there and a line in `index.js`
+- `lib/registry.js` — module registry: mounts each module, serves the menu (`/api/modules`), the Today cards (`/api/today`) and the daily brief (`/api/brief`)
+- `lib/modules/` — one file per feature (routes + menu entries + Today card, optional brief); `index.js` lists them. To add a feature, add a file there and a line in `index.js`
 - `lib/access.js` — Cloudflare Access email gate for personal pages and their cards
-- `public/today.js` — the Today page's cards
+- `public/brief.js` — the daily brief at the top of Today (weather, sleep, agenda)
+- `public/today.js` — the Today page's red problem lines, rest line and cards behind More
 - `public/shell.js` — sidebar, tab bar and ⌘K command bar on every page
 - `public/theme.css`, `public/theme.js` — themes, the calm and terminal styles (`<html data-style>`), shared components
 - `lib/poller.js` — interval loop, in-memory cache, rate calculation, error isolation, persistence
@@ -478,6 +479,6 @@ See `docs/superpowers/specs/2026-04-15-homelab-dashboard-design.md` for the desi
 - `lib/node_exporter.js` — Prometheus text parser + HTTP fetch
 - `lib/home_assistant.js` — Home Assistant WebSocket client + light/scene parsers (optional, enabled when `homeAssistant` block is in config)
 - `lib/sse_broker.js` — generic Server-Sent Events fan-out used to push HA state to browser clients
-- `public/index.html` — the Today page (cards rendered by `public/today.js`)
+- `public/index.html` — the Today page (brief by `public/brief.js`, cards by `public/today.js`)
 - `public/monitoring.html` — machines, guests and charts (Dracula palette, JetBrains Mono, Rajdhani, uPlot modal)
 - `public/lights.html` — lights & scenes UI (optional)

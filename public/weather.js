@@ -185,6 +185,8 @@
     });
   }
 
+  window.weatherIcon = weatherIcon; // the daily brief (brief.js) draws the same icons
+
   function init() {
     if (!document.getElementById('weatherChip')) return;
     setupWeatherToggle();
