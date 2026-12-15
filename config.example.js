@@ -5,6 +5,10 @@ module.exports = {
     serviceTimeoutMs: 2_000,
     proxmoxTimeoutMs: 5_000,
     nodeExporterTimeoutMs: 5_000,
+    // Optional: extra hostnames the dashboard may be opened by. IPs, single-label names and
+    // .local/.lan/.home.arpa/.internal/.ts.net names are always allowed; anything else
+    // (a real domain pointed at the LAN IP) must be listed, or requests get 403.
+    // allowedHosts: ["dashboard.example.com"],
   },
 
   machines: [

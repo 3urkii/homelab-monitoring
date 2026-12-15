@@ -19,6 +19,7 @@ const { validateFitnessConfig } = require('./lib/fitness.js');
 const { validateCalendarConfig } = require('./lib/calendar.js');
 const { setupModules, mountShell } = require('./lib/registry.js');
 const MODULES = require('./lib/modules/index.js');
+const { originGuard, validateAllowedHosts } = require('./lib/origin_guard.js');
 
 const ROLLUP_INTERVAL_MS = 5 * 60 * 1000; // every 5 minutes
 const RANGE_PRESETS = {
@@ -49,6 +50,7 @@ function validateConfig(cfg) {
   if (!cfg || typeof cfg !== 'object') errors.push('config.js must export an object');
   normalizeServersConfig(cfg);
   if (!cfg.server || typeof cfg.server.port !== 'number') errors.push('server.port must be a number');
+  for (const e of validateAllowedHosts(cfg.server?.allowedHosts)) errors.push(e);
   if (!Array.isArray(cfg.machines) || cfg.machines.length === 0) errors.push('machines must be a non-empty array');
   const machineNames = new Set();
   for (const [i, m] of (cfg.machines ?? []).entries()) {
@@ -280,6 +282,7 @@ function main() {
   }
 
   const app = express();
+  app.use(originGuard({ allowedHosts: config.server.allowedHosts }));
   app.use(express.json({ limit: '64kb' }));
 
   app.get('/api/landing-config', (_req, res) => {
