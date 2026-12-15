@@ -9,7 +9,8 @@
         "yPosition": 6,
         "width": 196,
         "height": 28,
-        "content": ""
+        "content": "",
+        "zOrderIndex": 1
       },
       {
         "containerID": 2,
@@ -22,7 +23,8 @@
         "borderWidth": 1,
         "borderColor": 3,
         "borderRadius": 14,
-        "paddingLength": 4
+        "paddingLength": 4,
+        "zOrderIndex": 1
       },
       {
         "containerID": 3,
@@ -81,7 +83,8 @@
         "yPosition": 6,
         "width": 408,
         "height": 28,
-        "content": ""
+        "content": "",
+        "zOrderIndex": 1
       },
       {
         "containerID": 2,
@@ -94,7 +97,8 @@
         "borderWidth": 1,
         "borderColor": 3,
         "borderRadius": 14,
-        "paddingLength": 4
+        "paddingLength": 4,
+        "zOrderIndex": 1
       },
       {
         "containerID": 3,

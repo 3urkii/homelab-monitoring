@@ -117,5 +117,8 @@ test('layout: both views valid and within their canvas', () => {
     for (const c of v.textObject) {
       assert.ok(c.xPosition + c.width <= width && c.yPosition + c.height <= 288, `${view}/${c.containerName} out of bounds`);
     }
+    // Even Hub refuses an upload unless zOrderIndex is set on all containers or on none.
+    const z = v.textObject.filter((c) => c.zOrderIndex != null).length;
+    assert.ok(z === 0 || z === v.textObject.length, `${view}: zOrderIndex on ${z} of ${v.textObject.length} containers`);
   }
 });
