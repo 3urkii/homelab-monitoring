@@ -29,15 +29,6 @@
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   }
 
-  function renderHero() {
-    const now = new Date();
-    const h = now.getHours();
-    const greeting = h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-    document.getElementById('greeting').textContent = greeting;
-    document.getElementById('todayDate').textContent =
-      now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-  }
-
   const hasAlert = (l) => (Array.isArray(l) ? l : [l]).some((p) => p && typeof p === 'object' && 'alert' in p);
 
   // Glanceable card: a big number (hero) or the first line as a headline, then one more line.
@@ -147,7 +138,6 @@
 
   let errorShown = false;
   async function refresh() {
-    renderHero();
     try {
       const r = await fetch(`/api/today?day=${localDay()}`, { cache: 'no-store' });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
