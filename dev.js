@@ -12,6 +12,7 @@ const { spawn } = require('node:child_process');
 const { OuraStore, registerOuraRoutes } = require('./lib/oura.js');
 const { FitnessStore, registerFitnessRoutes } = require('./lib/fitness.js');
 const { makeInstance, mountShell } = require('./lib/registry.js');
+const { originGuard } = require('./lib/origin_guard.js');
 
 const RANGE_PRESETS = {
   '1h':  60 * 60 * 1000,
@@ -124,6 +125,7 @@ const poller = new Poller(devConfig, {
 poller.start();
 
 const app = express();
+app.use(originGuard());
 app.get('/api/stats', (_req, res) => res.json(poller.getState()));
 
 app.get('/api/history', (req, res) => {
