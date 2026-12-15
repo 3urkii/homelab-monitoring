@@ -175,6 +175,21 @@ main {
 .ev.focus .ev-title { font-weight: 600; }
 .ev.focus .ev-title .dim { font-weight: 400; }
 .ev-tag { font-size: 0.75rem; color: var(--purple); white-space: nowrap; }
+/* Below the brief: problems on their own lines, then one line for everything else. */
+.attention { display: flex; flex-direction: column; gap: 0.25rem; }
+.attention:empty, .rest:empty { display: none; }
+.attention-line {
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.1rem;
+  font-size: 0.88rem; font-weight: 500; color: var(--red); text-decoration: none;
+}
+.attention-line .tile-status-dot { background: var(--red); }
+.rest { display: flex; align-items: baseline; gap: 0.75rem; padding: 0 0.1rem; font-size: 0.82rem; color: var(--comment); }
+.rest-summary { flex: 1; min-width: 0; }
+.rest-more {
+  min-height: 32px; padding: 0 0.25rem; border: 0; background: transparent; cursor: pointer;
+  font: inherit; font-size: 0.82rem; font-weight: 500; color: var(--purple); white-space: nowrap;
+}
+#today[hidden] { display: none; }
 .today-error { font-size: 0.85rem; color: var(--red); }
 .today-empty { font-size: 0.85rem; color: var(--comment); }
 
@@ -280,7 +295,9 @@ footer { padding: 1rem 2rem 1.5rem; text-align: center; font-size: 0.75rem; colo
     <h1 class="today-title" id="briefSummary">Loading your day…</h1>
   </section>
   <div id="briefCards" class="brief-cards" aria-live="polite"></div>
-  <div id="today" aria-live="polite"><div class="today-empty">Loading today…</div></div>
+  <div id="attention" class="attention" aria-live="polite"></div>
+  <div id="rest" class="rest"></div>
+  <div id="today" aria-live="polite" hidden><div class="today-empty">Loading today…</div></div>
 </main>
 <dialog class="tv-remote-sheet cam-sheet" id="camFeed" aria-label="camera feed">
   <div class="sheet-glow" aria-hidden="true"></div>

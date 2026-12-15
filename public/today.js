@@ -1,13 +1,19 @@
-/* Today: the landing page. Renders one card per module from /api/today, grouped by
- * area (me · home · learn · lab). The lab folds into a single line while nothing there
- * needs attention; it opens by itself when a machine is down or an alert fires.
+/* Today: below the daily brief (brief.js), everything else from /api/today. Problems are
+ * always shown as their own red line; the rest is one summary line with a "More" toggle
+ * that opens the cards, grouped by area (me · home · learn · lab). Inside, the lab folds
+ * into a single line while nothing there needs attention.
  */
 (function () {
   'use strict';
 
-  const REFRESH_MS = 10_000;
+  const REFRESH_MS = 60_000;
   const LAB_OPEN_KEY = 'today.labOpen';
+  const MORE_OPEN_KEY = 'today.moreOpen';
+  const IN_BRIEF = new Set(['calendar', 'oura', 'weather']); // drawn by brief.js
+  const MAX_REST_PARTS = 4;
   const root = document.getElementById('today');
+  const attentionEl = document.getElementById('attention');
+  const restEl = document.getElementById('rest');
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -64,6 +70,39 @@
     return `<a ${attrs}>${cardInner(c)}</a>`;
   }
 
+  const plain = (parts) => (Array.isArray(parts) ? parts : [parts])
+    .map((p) => (p == null ? '' : typeof p === 'object' ? Object.values(p)[0] : p)).join('');
+
+  function morePref() {
+    try { return localStorage.getItem(MORE_OPEN_KEY) === '1'; } catch { return false; }
+  }
+  function setMorePref(open) {
+    try { localStorage.setItem(MORE_OPEN_KEY, open ? '1' : '0'); } catch { /* private mode */ }
+  }
+
+  // Every card that is down or degraded gets its own line, whether or not More is open.
+  function attentionHtml(cards) {
+    return cards.filter((c) => c.status === 'down' || c.status === 'degraded').map((c) => {
+      const first = (c.lines || []).find(hasAlert) || (c.lines || [])[0];
+      const detail = first ? plain(first) : c.status;
+      const target = c.external ? ' target="_blank" rel="noopener"' : '';
+      return `<a class="attention-line" href="${esc(c.href || '#')}"${target}><span class="tile-status-dot" aria-hidden="true"></span>${esc(c.title)} · ${esc(detail)}</a>`;
+    }).join('');
+  }
+
+  function restHtml(cards, open) {
+    const lab = cards.filter((c) => c.area === 'lab');
+    const parts = [];
+    if (lab.length && !needsAttention(lab)) parts.push('All systems up');
+    for (const c of cards) {
+      if (c.area === 'lab' || parts.length > MAX_REST_PARTS) continue;
+      const text = c.summary || (c.hero ? `${c.title} ${c.hero.value} ${c.hero.label || ''}`.trim() : null);
+      if (text) parts.push(text);
+    }
+    return `<span class="rest-summary">${parts.map(esc).join(' · ')}</span>
+      <button class="rest-more" type="button" data-more-toggle aria-expanded="${open}" aria-controls="today">${open ? 'Less' : 'More'}</button>`;
+  }
+
   const needsAttention = (cards) => cards.some((c) => c.status === 'down' || c.status === 'degraded');
 
   function labOpenPref() {
@@ -108,8 +147,19 @@
   }
 
   let lastData = null;
-  function render(data) {
-    lastData = data;
+  function render(raw) {
+    lastData = raw;
+    const data = {
+      ...raw,
+      areas: raw.areas
+        .map((a) => ({ ...a, cards: a.cards.filter((c) => !IN_BRIEF.has(c.id)) }))
+        .filter((a) => a.cards.length),
+    };
+    const all = data.areas.flatMap((a) => a.cards);
+    const open = morePref();
+    attentionEl.innerHTML = attentionHtml(all);
+    restEl.innerHTML = all.length ? restHtml(all, open) : '';
+    root.hidden = !open;
     if (!data.areas.length) {
       root.innerHTML = `<div class="today-empty">Nothing configured yet. Add a block to config.js (see config.example.js).</div>`;
       lastShape = null;
@@ -167,6 +217,12 @@
 
   // Cards with an action open something on this page (a header sheet) instead of navigating.
   const CHIP_FOR_ACTION = { tv: 'tvChip', camera: 'camChip', weather: 'weatherChip' };
+  restEl.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-more-toggle]')) return;
+    setMorePref(!morePref());
+    if (lastData) render(lastData);
+  });
+
   root.addEventListener('click', (e) => {
     const toggle = e.target.closest('[data-lab-toggle]');
     if (toggle) {
