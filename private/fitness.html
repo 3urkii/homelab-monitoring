@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>fitness — burkii.home</title>
+<link rel="icon" href="/favicon.ico">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="fitness">
+<meta name="theme-color" content="#282a36">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+<script>(function(){try{var t=localStorage.getItem('homelab.theme');if(!t||t==='auto'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dracula':'catppuccin-latte';}if(t&&t!=='dracula')document.documentElement.setAttribute('data-theme',t);}catch(e){}}());</script>
+<link rel="stylesheet" href="/theme.css">
+<style>
+body { background: var(--bg); color: var(--fg); font-family: Rajdhani, "JetBrains Mono", monospace; min-height: 100vh; overflow-x: hidden; font-size: 17px; }
+* { min-width: 0; }
+main { max-width: 1200px; margin: 0 auto; padding: 1.25rem max(1rem, env(safe-area-inset-left)) 4rem max(1rem, env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 1.5rem; }
+.mono { font-family: "JetBrains Mono", monospace; }
+.section-title { font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.15em; color: var(--comment); display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.section-title .accent { color: var(--pink); margin-right: 0.5ch; }
+.section-title .grow { margin-right: auto; }
+
+.sync-chip { font-family: "JetBrains Mono", monospace; font-size: 0.72rem; color: var(--comment); border: 1px solid var(--current-line); border-radius: 999px; padding: 0.2rem 0.7rem; display: inline-flex; align-items: center; gap: 0.5ch; white-space: nowrap; }
+.sync-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--comment); }
+.sync-chip[data-state="fresh"] .dot { background: var(--green); }
+.sync-chip[data-state="stale"] .dot { background: var(--yellow); }
+.sync-chip[data-state="old"] .dot { background: var(--red); }
+
+.view-tabs { display: flex; gap: 0.4rem; border-bottom: 1px solid var(--current-line); overflow-x: auto; }
+.view-tabs a { flex: none; color: var(--comment); text-decoration: none; border-bottom: 2px solid transparent; font-size: 0.95rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.15em; padding: 0.6rem 0.9rem; margin-bottom: -1px; }
+.view-tabs a:hover { color: var(--fg); }
+.view-tabs a[aria-current="page"] { color: var(--fg); border-bottom-color: var(--pink); }
+.view { display: flex; flex-direction: column; gap: 1.5rem; }
+.view[hidden] { display: none; }
+
+.panel { background: var(--surface); border: 1px solid var(--current-line); border-radius: 8px; padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+@media (max-width: 820px) { .split { grid-template-columns: minmax(0, 1fr); } }
+
+.datebar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.datebar .day { font-size: 1.5rem; font-weight: 700; margin-right: auto; }
+@media (max-width: 520px) { .datebar .day { flex-basis: 100%; } }
+
+button, .btn, input, select { font: inherit; font-size: 16px; color: var(--fg); }
+button, .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; min-height: 44px; padding: 0 1rem; border-radius: 6px; border: 1px solid var(--current-line); background: var(--surface); cursor: pointer; font-weight: 700; letter-spacing: 0.04em; }
+button:hover { border-color: var(--comment); }
+button.pri, .btn.pri { background: var(--pink); border-color: var(--pink); color: var(--bg); }
+button.ghost { background: transparent; border-color: transparent; color: var(--comment); padding: 0 0.6rem; }
+button.ghost:hover { color: var(--red); }
+button:disabled { opacity: 0.4; cursor: default; }
+input, select { min-height: 44px; padding: 0 0.7rem; border-radius: 6px; border: 1px solid var(--current-line); background: var(--bg); width: 100%; font-family: "JetBrains Mono", monospace; }
+input[type=file] { padding: 0.6rem; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+label { display: grid; gap: 0.25rem; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--comment); }
+.form { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.7rem; }
+.w6 { grid-column: span 6; } .w4 { grid-column: span 4; } .w3 { grid-column: span 3; } .w2 { grid-column: span 2; }
+@media (max-width: 520px) { .w2, .w4 { grid-column: span 3; } }
+.seg { display: flex; border: 1px solid var(--current-line); border-radius: 6px; overflow: hidden; }
+.seg button { flex: 1; border: 0; border-radius: 0; background: transparent; color: var(--comment); }
+.seg button[aria-pressed="true"] { background: var(--current-line); color: var(--fg); }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chips button { min-height: 36px; padding: 0 0.8rem; border-radius: 999px; font-weight: 500; font-size: 15px; }
+
+.ex { border-top: 1px solid var(--current-line); padding-top: 0.6rem; }
+.ex:first-child { border-top: 0; padding-top: 0; }
+.ex h3 { font-size: 1.15rem; display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.ex h3 span { font-family: "JetBrains Mono", monospace; font-size: 0.75rem; color: var(--comment); font-weight: 400; }
+.row { display: flex; align-items: center; gap: 0.7rem; border-bottom: 1px dashed var(--current-line); padding: 0.15rem 0; }
+.row .v { font-family: "JetBrains Mono", monospace; font-size: 1.2rem; font-weight: 700; color: var(--pink); min-width: 4.5ch; }
+.row .d { flex: 1; color: var(--comment); font-size: 0.95rem; line-height: 1.25; }
+.row .d small { display: block; font-family: "JetBrains Mono", monospace; font-size: 0.72rem; }
+.row .k { font-family: "JetBrains Mono", monospace; font-size: 0.85rem; white-space: nowrap; }
+.notice { font-family: "JetBrains Mono", monospace; font-size: 0.78rem; color: var(--comment); border: 1px dashed var(--current-line); border-radius: 8px; padding: 1rem; text-align: center; line-height: 1.6; }
+.notes { font-family: "JetBrains Mono", monospace; font-size: 0.72rem; color: var(--comment); line-height: 1.6; max-width: 80ch; }
+
+.cards { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.card { background: var(--surface); border: 1px solid var(--current-line); border-radius: 8px; padding: 0.7rem 0.9rem; }
+.card .label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--comment); font-weight: 700; }
+.card .value { font-family: "JetBrains Mono", monospace; font-size: 1.35rem; }
+.chart { width: 100%; height: 220px; display: block; }
+.chart text { font: 11px "JetBrains Mono", monospace; fill: var(--comment); }
+
+.res { max-height: 340px; overflow: auto; border: 1px solid var(--current-line); border-radius: 6px; background: var(--bg); }
+.res[hidden] { display: none; }
+.res button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--current-line); border-radius: 0; background: transparent; font-weight: 500; padding: 0.5rem 0.75rem; line-height: 1.25; }
+.res button small { display: block; font-family: "JetBrains Mono", monospace; font-size: 0.7rem; color: var(--comment); }
+.res button:hover { background: var(--surface); }
+.prog { height: 4px; background: var(--current-line); border-radius: 2px; overflow: hidden; margin-top: 0.5rem; }
+.prog i { display: block; height: 100%; width: 0; background: var(--pink); }
+.totals { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; font-family: "JetBrains Mono", monospace; font-size: 0.8rem; color: var(--comment); }
+.totals b { font-size: 1.1rem; color: var(--fg); margin-right: 0.3ch; }
+
+.gap-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+@media (max-width: 820px) { .gap-head { grid-template-columns: minmax(0, 1fr); } }
+.gap-title { font-size: 1.6rem; font-weight: 700; line-height: 1.1; }
+.gap-names { font-size: clamp(1.6rem, 4vw, 2.4rem); font-weight: 700; color: var(--red); line-height: 1.1; margin: 0.4rem 0; }
+.gap-names.ok { color: var(--green); }
+.ctl { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.7rem; }
+.bars { display: grid; gap: 0.15rem; }
+.bar { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) minmax(0, 8em); gap: 0.8rem; align-items: center; padding: 0.25rem 0; }
+@media (max-width: 560px) { .bar { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0.2rem; } .bar .track { grid-column: 1 / -1; grid-row: 2; } }
+.bar .n { font-weight: 700; line-height: 1.15; }
+.bar .n small { display: block; font-family: "JetBrains Mono", monospace; font-size: 0.68rem; color: var(--comment); font-weight: 400; }
+.bar .p { text-align: right; font-family: "JetBrains Mono", monospace; font-size: 0.9rem; white-space: nowrap; }
+.bar .p small { display: block; color: var(--comment); font-size: 0.68rem; }
+.track { height: 12px; border-radius: 6px; background: var(--bg); border: 1px solid var(--current-line); position: relative; overflow: hidden; }
+.track i { position: absolute; inset: 0 auto 0 0; background: var(--green); border-radius: 6px; }
+.track::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(100% / 1.5); width: 2px; background: var(--fg); opacity: 0.5; }
+.bar.low i { background: var(--red); } .bar.low .p { color: var(--red); }
+.bar.mid i { background: var(--orange); } .bar.mid .p { color: var(--orange); }
+.bar.over i { background: var(--red); } .bar.over .p { color: var(--red); }
+.bar.limit i { background: var(--comment); }
+
+.toast { position: fixed; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--surface); border: 1px solid var(--current-line); border-radius: 8px; padding: 0.4rem 0.4rem 0.4rem 1rem; display: flex; gap: 0.8rem; align-items: center; z-index: 50; font-family: "JetBrains Mono", monospace; font-size: 0.85rem; max-width: calc(100vw - 2rem); }
+.toast[hidden] { display: none; }
+</style>
+<link rel="stylesheet" href="/responsive.css">
+<script src="/responsive.js"></script>
+<script src="/theme.js" defer></script>
+</head>
+<body data-page="fitness">
+<header class="page-header page-header--sub">
+  <a class="back-btn" href="/" aria-label="back to dashboard">&larr;</a>
+  <span class="brand brand--compact">
+    <span class="brand-mark">burkii</span><span class="brand-sub">/fitness</span>
+  </span>
+  <div class="header-tools">
+    <span class="sync-chip" id="syncChip" data-state="unknown"><span class="dot"></span><span id="syncText">loading…</span></span>
+  </div>
+  <div class="header-chrome">
+    <div class="clock"><span class="prompt">$</span><span data-clock-h>--</span><span class="colon">:</span><span data-clock-m>--</span></div>
+    <div data-theme-mount></div>
+  </div>
+</header>
+
+<main>
+  <nav class="view-tabs" aria-label="fitness views">
+    <a href="#train" id="t-train">training</a>
+    <a href="#food" id="t-food">food</a>
+    <a href="#gaps" id="t-gaps">nutrient gaps</a>
+    <a href="#data" id="t-data">data</a>
+  </nav>
+
+  <!-- training -->
+  <div class="view" id="v-train">
+    <div class="datebar"><span class="day" id="tr-day"></span><button id="tr-prev" aria-label="previous day">&lsaquo;</button><input type="date" id="tr-pick" style="width:auto"><button id="tr-next" aria-label="next day">&rsaquo;</button><button id="tr-today">today</button></div>
+    <div class="split">
+      <div style="display:flex;flex-direction:column;gap:0.75rem">
+        <form class="panel form" id="set-form" autocomplete="off">
+          <label class="w4">exercise<input id="s-ex" list="ex-list" required placeholder="Pull-up"></label>
+          <label class="w2">progression<input id="s-lvl" list="lvl-list" placeholder="Full"></label>
+          <div class="w3"><label>measure</label><div class="seg" role="group" aria-label="measure"><button type="button" id="s-reps" aria-pressed="true">reps</button><button type="button" id="s-hold" aria-pressed="false">hold (s)</button></div></div>
+          <label class="w3" id="s-vl"><span id="s-vt">reps</span><input id="s-v" type="number" inputmode="decimal" min="0" step="any" required></label>
+          <label class="w3">assistance or load<input id="s-band" list="band-list" placeholder="none"></label>
+          <label class="w3">note<input id="s-note" placeholder="optional"></label>
+          <div class="w6 actions"><button class="pri" type="submit">log set</button><button type="button" id="s-again">repeat last set</button></div>
+          <datalist id="ex-list"></datalist><datalist id="lvl-list"></datalist><datalist id="band-list"></datalist>
+        </form>
+        <div class="chips" id="ex-chips" aria-label="recent exercises"></div>
+      </div>
+      <section class="panel">
+        <div class="section-title"><span><span class="accent">&gt;</span>sets</span></div>
+        <div id="sets"></div>
+      </section>
+    </div>
+    <section style="display:flex;flex-direction:column;gap:0.75rem">
+      <div class="section-title"><span class="grow"><span class="accent">&gt;</span>progress</span><select id="pg-ex" style="width:auto;max-width:100%"></select><select id="pg-lvl" style="width:auto;max-width:100%"></select></div>
+      <div class="cards" id="pg-stats"></div>
+      <div class="panel"><svg class="chart" id="pg-chart" role="img" aria-label="best set per session"></svg></div>
+    </section>
+  </div>
+
+  <!-- food -->
+  <div class="view" id="v-food" hidden>
+    <div class="datebar"><span class="day" id="fd-day"></span><button id="fd-prev" aria-label="previous day">&lsaquo;</button><input type="date" id="fd-pick" style="width:auto"><button id="fd-next" aria-label="next day">&rsaquo;</button><button id="fd-today">today</button></div>
+    <div class="split">
+      <div class="panel">
+        <label>search usda foods<input id="f-q" type="search" placeholder="spinach raw, oats, salmon" autocomplete="off"></label>
+        <div id="f-load" class="notes">loading food table…<div class="prog"><i id="f-prog"></i></div></div>
+        <div class="chips" id="f-recent" aria-label="recent foods"></div>
+        <div class="res" id="f-res" hidden></div>
+        <form id="f-add" class="form" hidden>
+          <div class="w6" style="font-weight:700;font-size:1.1rem" id="f-name"></div>
+          <label class="w2">amount<input id="f-qty" type="number" inputmode="decimal" min="0" step="any" value="1"></label>
+          <label class="w4">unit<select id="f-unit"></select></label>
+          <div class="w6 notes" id="f-prev"></div>
+          <div class="w6 actions"><button class="pri" type="submit">add to day</button><button type="button" id="f-cancel">cancel</button></div>
+        </form>
+      </div>
+      <section class="panel">
+        <div class="section-title"><span><span class="accent">&gt;</span>eaten</span></div>
+        <div id="foods"></div>
+        <div class="totals" id="f-tot"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- gaps -->
+  <div class="view" id="v-gaps" hidden>
+    <div class="gap-head">
+      <div>
+        <div class="gap-title" id="g-title">nutrient gaps</div>
+        <div class="gap-names" id="g-names"></div>
+        <p class="notes" id="g-sub"></p>
+      </div>
+      <div class="panel">
+        <div class="ctl">
+          <label>period<select id="g-days"><option value="7">last 7 days</option><option value="14">last 14 days</option><option value="30">last 30 days</option><option value="90">last 90 days</option></select></label>
+          <label>sex<select id="p-sex"><option value="m">male</option><option value="f">female</option></select></label>
+          <label>age<select id="p-age"><option value="19">19–30</option><option value="31">31–50</option><option value="51">51–70</option><option value="71">71+</option></select></label>
+          <label>body weight, kg<input id="p-kg" type="number" inputmode="decimal" min="0" step="any" placeholder="optional"></label>
+        </div>
+        <p class="notes">Targets are US recommended daily amounts (RDA, or AI where there is no RDA) for this sex and age. With body weight set, the protein target is 1.6 g/kg, a common target for strength training. EPA + DHA uses a common 250 mg/day guideline.</p>
+      </div>
+    </div>
+    <div id="g-bars"></div>
+    <p class="notes">The tick on each bar is 100% of the target. Under 50% is flagged as a likely gap, 50–80% as borderline. Averages count only days with food logged. Values are USDA SR Legacy; some foods lack some nutrients, noted where it matters. Supplements, iodine and sun exposure (vitamin D) are not counted. An estimate to discuss with a doctor or dietitian, not a diagnosis.</p>
+  </div>
+
+  <!-- data -->
+  <div class="view" id="v-data" hidden>
+    <p class="notes">The log is stored in SQLite on this host (data/fitness.db by default), so it is covered by the dashboard LXC's backups. Nothing here leaves the homelab.</p>
+    <div class="cards" id="d-stats"></div>
+    <div class="split">
+      <section class="panel">
+        <div class="section-title"><span><span class="accent">&gt;</span>export</span></div>
+        <div class="actions"><a class="btn pri" href="/api/fitness/export" download="fitness-log.json">json backup</a><button id="x-sets">sets csv</button><button id="x-foods">food csv</button></div>
+      </section>
+      <section class="panel">
+        <div class="section-title"><span><span class="accent">&gt;</span>import</span></div>
+        <p class="notes">Restore a JSON backup from this page or from the Claude artifact version. Days in the file replace the same days here.</p>
+        <input type="file" id="i-file" accept="application/json,.json">
+        <p class="notes" id="i-msg"></p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast" hidden role="status"><span id="toast-t"></span><button id="toast-u">undo</button></div>
+
+<script>
+{
+// ---------- constants (nutrient order must match NUTRIENTS in lib/fitness.js) ----------
+const NUT = [["kcal","Energy","kcal"],["prot","Protein","g"],["fat","Fat","g"],["carb","Carbohydrate","g"],["fib","Fiber","g"],["ca","Calcium","mg"],["fe","Iron","mg"],["mg","Magnesium","mg"],["p","Phosphorus","mg"],["k","Potassium","mg"],["na","Sodium","mg"],["zn","Zinc","mg"],["cu","Copper","mg"],["mn","Manganese","mg"],["se","Selenium","µg"],["va","Vitamin A","µg"],["ve","Vitamin E","mg"],["vd","Vitamin D","µg"],["vk","Vitamin K","µg"],["vc","Vitamin C","mg"],["b1","Thiamin (B1)","mg"],["b2","Riboflavin (B2)","mg"],["b3","Niacin (B3)","mg"],["b5","Pantothenic acid (B5)","mg"],["b6","Vitamin B6","mg"],["fol","Folate","µg"],["b12","Vitamin B12","µg"],["chol","Choline","mg"],["ala","Omega-3 ALA","g"],["epa","Omega-3 EPA","g"],["dha","Omega-3 DHA","g"]];
+const NI = Object.fromEntries(NUT.map((n, i) => [n[0], i]));
+const GROUPS = [["vitamins", ["va","vc","vd","ve","vk","b1","b2","b3","b5","b6","fol","b12","chol"]], ["minerals", ["ca","fe","mg","p","k","zn","cu","mn","se","na"]], ["protein, fiber and fats", ["prot","fib","ala","epadha"]]];
+// [m19-30, m31-50, m51-70, m71+, f19-30, f31-50, f51-70, f71+]
+const T = {prot:[56,56,56,56,46,46,46,46],fib:[38,38,30,30,25,25,21,21],ca:[1000,1000,1000,1200,1000,1000,1200,1200],fe:[8,8,8,8,18,18,8,8],mg:[400,420,420,420,310,320,320,320],p:[700,700,700,700,700,700,700,700],k:[3400,3400,3400,3400,2600,2600,2600,2600],na:[2300,2300,2300,2300,2300,2300,2300,2300],zn:[11,11,11,11,8,8,8,8],cu:[.9,.9,.9,.9,.9,.9,.9,.9],mn:[2.3,2.3,2.3,2.3,1.8,1.8,1.8,1.8],se:[55,55,55,55,55,55,55,55],va:[900,900,900,900,700,700,700,700],ve:[15,15,15,15,15,15,15,15],vd:[15,15,15,20,15,15,15,20],vk:[120,120,120,120,90,90,90,90],vc:[90,90,90,90,75,75,75,75],b1:[1.2,1.2,1.2,1.2,1.1,1.1,1.1,1.1],b2:[1.3,1.3,1.3,1.3,1.1,1.1,1.1,1.1],b3:[16,16,16,16,14,14,14,14],b5:[5,5,5,5,5,5,5,5],b6:[1.3,1.3,1.7,1.7,1.3,1.3,1.5,1.5],fol:[400,400,400,400,400,400,400,400],b12:[2.4,2.4,2.4,2.4,2.4,2.4,2.4,2.4],chol:[550,550,550,550,425,425,425,425],ala:[1.6,1.6,1.6,1.6,1.1,1.1,1.1,1.1],epadha:[.25,.25,.25,.25,.25,.25,.25,.25]};
+const LIMIT = { na: true };
+const LABEL = { epadha: ["Omega-3 EPA + DHA", "g"] };
+const EXS = [["Pull-up","r"],["Chin-up","r"],["Push-up","r"],["Dip","r"],["Inverted row","r"],["Pike push-up","r"],["Handstand push-up","r"],["Muscle-up","r"],["Pistol squat","r"],["Squat","r"],["Lunge","r"],["Nordic curl","r"],["Hanging leg raise","r"],["Dragon flag","r"],["Archer push-up","r"],["Handstand","h"],["L-sit","h"],["Front lever","h"],["Back lever","h"],["Planche","h"],["Hollow body hold","h"],["Dead hang","h"],["Plank","h"],["Bridge","h"],["Support hold","h"]];
+const LVLS = ["Full","Tuck","Advanced tuck","One leg","Straddle","Half lay","Negative","Wall","Knee","Elevated","Weighted"];
+const BANDS = ["Light band","Medium band","Heavy band","+5 kg","+10 kg","+20 kg"];
+const VIEWS = ["train", "food", "gaps", "data"];
+
+// ---------- helpers ----------
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pad = (n) => String(n).padStart(2, "0");
+const ymd = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const parseYmd = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const addDays = (s, n) => { const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); };
+const today = () => ymd(new Date());
+const fmtDay = (s) => { const t = today(); if (s === t) return "today"; if (s === addDays(t, -1)) return "yesterday"; const d = parseYmd(s); return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" }).toLowerCase(); };
+const num = (v, d = 1) => { if (v == null || !isFinite(v)) return "–"; const a = Math.abs(v); return v.toLocaleString(undefined, { maximumFractionDigits: a >= 100 ? 0 : a >= 10 ? d : a >= 1 ? Math.max(d, 1) : 2 }); };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const norm = (s) => s.trim().replace(/\s+/g, " ");
+
+// ---------- state + server ----------
+let days = {};
+let prof = { sex: "m", age: "19", kg: null };
+let loaded = false, pending = 0;
+let trDate = today(), fdDate = today(), kind = "r";
+const dayOf = (d) => days[d] || (days[d] = { sets: [], foods: [] });
+
+function chip(state, text) { $("syncChip").dataset.state = state; $("syncText").textContent = text; }
+function chipIdle() { if (!pending) chip("fresh", "saved on homelab"); }
+
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined, credentials: "same-origin" });
+  let out = null; try { out = await r.json(); } catch {}
+  if (!r.ok) throw new Error((out && out.error) || `HTTP ${r.status}`);
+  return out;
+}
+// Optimistic: the change is already on screen. On failure, say so and reload the server's copy.
+async function save(method, url, body) {
+  pending++; chip("stale", "saving…");
+  try { await api(method, url, body); pending--; chipIdle(); }
+  catch (e) { pending--; chip("old", "not saved: " + e.message); await load(); }
+}
+async function load() {
+  try {
+    const out = await api("GET", "/api/fitness/log");
+    days = out.days || {}; prof = { ...prof, ...(out.profile || {}) };
+    loaded = true; chipIdle(); renderAll();
+  } catch (e) { chip("old", "can't reach the log: " + e.message); }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && loaded && !pending) load(); });
+
+// ---------- routing ----------
+function route() {
+  const h = location.hash.slice(1); const v = VIEWS.includes(h) ? h : "train";
+  for (const x of VIEWS) { $("v-" + x).hidden = x !== v; if (x === v) $("t-" + x).setAttribute("aria-current", "page"); else $("t-" + x).removeAttribute("aria-current"); }
+  if (v === "gaps") renderGaps();
+  if (v === "train") drawChart();
+  if (v === "data") renderData();
+}
+window.addEventListener("hashchange", route);
+
+// ---------- undo toast ----------
+let undoFn = null, toastT = null;
+function toast(msg, undo) { $("toast-t").textContent = msg; undoFn = undo; $("toast").hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $("toast").hidden = true; undoFn = null; }, 6000); }
+$("toast-u").addEventListener("click", () => { if (undoFn) undoFn(); undoFn = null; $("toast").hidden = true; });
+
+// ---------- training ----------
+function setKind(k) { kind = k; $("s-reps").setAttribute("aria-pressed", k === "r"); $("s-hold").setAttribute("aria-pressed", k === "h"); $("s-vt").textContent = k === "r" ? "reps" : "seconds"; }
+$("s-reps").addEventListener("click", () => setKind("r"));
+$("s-hold").addEventListener("click", () => setKind("h"));
+function allSets() { const out = []; for (const d of Object.keys(days).sort()) for (const s of days[d].sets) out.push({ ...s, date: d }); return out; }
+function knownEx() { const m = new Map(); for (const [n, k] of EXS) m.set(n, k); for (const s of allSets()) m.set(s.ex, s.kind); return m; }
+$("s-ex").addEventListener("change", () => { const k = knownEx().get(norm($("s-ex").value)); if (k) setKind(k); });
+function addSet(s, date) { dayOf(date).sets.push(s); renderTrain(); save("POST", "/api/fitness/sets", { day: date, set: s }); }
+$("set-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const v = parseFloat($("s-v").value); const ex = norm($("s-ex").value);
+  if (!ex || !(v >= 0)) return;
+  addSet({ id: uid(), t: Date.now(), ex, lvl: norm($("s-lvl").value), kind, v, band: norm($("s-band").value), note: norm($("s-note").value) }, trDate);
+  $("s-note").value = ""; $("s-v").select();
+});
+$("s-again").addEventListener("click", () => {
+  const all = allSets(); const last = all.filter((s) => s.date === trDate).pop() || all.pop(); if (!last) return;
+  const { date, ...s } = last; addSet({ ...s, id: uid(), t: Date.now() }, trDate);
+});
+$("sets").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-del]"); if (!b) return;
+  const date = trDate; const d = dayOf(date); const i = d.sets.findIndex((s) => s.id === b.dataset.del); if (i < 0) return;
+  const [s] = d.sets.splice(i, 1); renderTrain(); save("DELETE", "/api/fitness/sets/" + encodeURIComponent(s.id));
+  toast("set deleted", () => { dayOf(date).sets.splice(i, 0, s); renderTrain(); save("POST", "/api/fitness/sets", { day: date, set: s }); });
+});
+$("ex-chips").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; $("s-ex").value = b.dataset.ex; const k = knownEx().get(b.dataset.ex); if (k) setKind(k); $("s-v").focus(); });
+const valTxt = (s) => s.kind === "h" ? num(s.v) + "s" : num(s.v);
+function renderTrain() {
+  $("tr-day").textContent = fmtDay(trDate); $("tr-pick").value = trDate;
+  const sets = days[trDate]?.sets || [];
+  if (!sets.length) $("sets").innerHTML = `<div class="notice">${loaded ? `no sets ${trDate === today() ? "yet today" : "this day"}. pick an exercise, enter reps or seconds, log set.` : "loading…"}</div>`;
+  else {
+    const g = new Map(); for (const s of sets) { const k = s.ex + "|" + (s.lvl || ""); if (!g.has(k)) g.set(k, []); g.get(k).push(s); }
+    $("sets").innerHTML = [...g.values()].map((arr) => { const f = arr[0]; const tot = arr.reduce((a, s) => a + s.v, 0);
+      return `<div class="ex"><h3>${esc(f.ex)}${f.lvl ? " · " + esc(f.lvl) : ""}<span>${arr.length} set${arr.length > 1 ? "s" : ""} · ${f.kind === "h" ? num(tot) + "s total" : num(tot) + " reps"}</span></h3>${arr.map((s) => `<div class="row"><span class="v">${valTxt(s)}</span><span class="d">${esc([s.band, s.note].filter(Boolean).join(" · "))}</span><button class="ghost" data-del="${esc(s.id)}" aria-label="delete set">delete</button></div>`).join("")}</div>`; }).join("");
+  }
+  const known = knownEx();
+  $("ex-list").innerHTML = [...known.keys()].map((n) => `<option value="${esc(n)}">`).join("");
+  const lv = new Set(LVLS), bd = new Set(BANDS); for (const s of allSets()) { if (s.lvl) lv.add(s.lvl); if (s.band) bd.add(s.band); }
+  $("lvl-list").innerHTML = [...lv].map((n) => `<option value="${esc(n)}">`).join("");
+  $("band-list").innerHTML = [...bd].map((n) => `<option value="${esc(n)}">`).join("");
+  const recent = [...new Set(allSets().reverse().map((s) => s.ex))].slice(0, 8);
+  $("ex-chips").innerHTML = (recent.length ? recent : ["Pull-up", "Push-up", "Dip", "Handstand", "L-sit"]).map((n) => `<button type="button" data-ex="${esc(n)}">${esc(n)}</button>`).join("");
+  renderProgressCtl();
+}
+function renderProgressCtl() {
+  const all = allSets(); const exs = [...new Set(all.map((s) => s.ex))].sort();
+  const sel = $("pg-ex"), cur = sel.value;
+  sel.innerHTML = exs.length ? exs.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("") : `<option value="">no exercises yet</option>`;
+  if (exs.includes(cur)) sel.value = cur; else if (all.length) sel.value = all[all.length - 1].ex;
+  const lsel = $("pg-lvl"), lc = lsel.value; const lvls = [...new Set(all.filter((s) => s.ex === sel.value).map((s) => s.lvl || ""))];
+  lsel.innerHTML = `<option value="*">all progressions</option>` + lvls.map((l) => `<option value="${esc(l)}">${esc(l || "no progression")}</option>`).join("");
+  lsel.value = lc && (lc === "*" || lvls.includes(lc)) ? lc : "*";
+  drawChart();
+}
+$("pg-ex").addEventListener("change", () => { $("pg-lvl").value = "*"; renderProgressCtl(); });
+$("pg-lvl").addEventListener("change", drawChart);
+function drawChart() {
+  const svg = $("pg-chart"); const W = svg.clientWidth; if (!W) return; const H = 220;
+  const ex = $("pg-ex").value, lv = $("pg-lvl").value;
+  const sets = allSets().filter((s) => s.ex === ex && (lv === "*" || (s.lvl || "") === lv));
+  const by = new Map(); for (const s of sets) { const c = by.get(s.date); if (!c || s.v > c.v) by.set(s.date, s); }
+  const pts = [...by.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  if (!pts.length) { svg.innerHTML = `<text x="0" y="20">log a few sessions to see progress here</text>`; $("pg-stats").innerHTML = ""; return; }
+  const k = sets[0].kind; const best = sets.reduce((a, s) => (s.v > a.v ? s : a), sets[0]); const vol = sets.reduce((a, s) => a + s.v, 0);
+  $("pg-stats").innerHTML = [["best set", valTxt(best) + (best.lvl && lv === "*" ? " " + best.lvl.toLowerCase() : "")], ["sessions", pts.length], [k === "h" ? "total time" : "total reps", num(vol) + (k === "h" ? "s" : "")], ["last done", fmtDay(pts[pts.length - 1][0])]].map(([l, v]) => `<div class="card"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div></div>`).join("");
+  const L = 36, R = 10, Tp = 10, B = 24; const max = Math.max(...pts.map((p) => p[1].v)) * 1.15 || 1;
+  const t0 = parseYmd(pts[0][0]).getTime(), t1 = parseYmd(pts[pts.length - 1][0]).getTime(), span = t1 - t0 || 1;
+  const x = (d) => (pts.length === 1 ? L + (W - L - R) / 2 : L + ((parseYmd(d).getTime() - t0) / span) * (W - L - R));
+  const y = (v) => Tp + (1 - v / max) * (H - Tp - B);
+  let g = [0, 0.5, 1].map((f) => Math.round((max / 1.15) * f)).map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--current-line)"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`).join("");
+  g += `<polyline fill="none" stroke="var(--pink)" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((p) => x(p[0]) + "," + y(p[1].v)).join(" ")}"/>`;
+  g += pts.map((p) => `<circle cx="${x(p[0])}" cy="${y(p[1].v)}" r="4.5" fill="var(--bg)" stroke="var(--pink)" stroke-width="2.5"><title>${esc(p[0])}: ${esc(valTxt(p[1]))}${p[1].lvl ? " (" + esc(p[1].lvl) + ")" : ""}</title></circle>`).join("");
+  const fd = (s) => parseYmd(s).toLocaleDateString(undefined, { month: "short", day: "numeric" }).toLowerCase();
+  g += `<text x="${L}" y="${H - 4}">${esc(fd(pts[0][0]))}</text>`; if (pts.length > 1) g += `<text x="${W - R}" y="${H - 4}" text-anchor="end">${esc(fd(pts[pts.length - 1][0]))}</text>`;
+  svg.innerHTML = g;
+}
+const chartRO = new ResizeObserver(() => drawChart()); chartRO.observe($("pg-chart"));
+for (const w of ["tr", "fd"]) {
+  const set = (v) => { if (w === "tr") { trDate = v; renderTrain(); } else { fdDate = v; renderFood(); } };
+  const cur = () => (w === "tr" ? trDate : fdDate);
+  $(w + "-prev").addEventListener("click", () => set(addDays(cur(), -1)));
+  $(w + "-next").addEventListener("click", () => set(addDays(cur(), 1)));
+  $(w + "-today").addEventListener("click", () => set(today()));
+  $(w + "-pick").addEventListener("change", (e) => { if (e.target.value) set(e.target.value); });
+}
+
+// ---------- food ----------
+let FOODS = null, sel = null;
+async function loadFoods() {
+  try {
+    const r = await fetch("/fitness/foods.json", { credentials: "same-origin" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const rd = r.body.getReader(); const chunks = []; let got = 0; const est = 2190000;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); got += value.length; $("f-prog").style.width = Math.min(99, (got / est) * 100) + "%"; }
+    const txt = new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
+    FOODS = JSON.parse(txt).map((f) => ({ id: f[0], name: f[1], grp: f[2], n: f[3], m: f[4], lc: f[1].toLowerCase() }));
+    $("f-load").hidden = true; doSearch();
+  } catch (e) { $("f-load").textContent = "food table didn't load (" + e.message + "). reload to try again."; }
+}
+function recentFoods() { const m = new Map(); for (const d of Object.keys(days).sort().reverse()) for (const f of [...days[d].foods].reverse()) if (!m.has(f.fid)) m.set(f.fid, f); return [...m.values()]; }
+function doSearch() {
+  const q = $("f-q").value.toLowerCase().trim(); const res = $("f-res");
+  if (!q || !FOODS) { res.hidden = true; return; }
+  const toks = q.split(/[\s,]+/).filter(Boolean); const rec = new Set(recentFoods().map((f) => f.fid));
+  const hits = FOODS.filter((f) => toks.every((t) => f.lc.includes(t)));
+  // recent first, then names starting with the first word, raw/plain foods, shorter names; restaurant and mixed dishes last
+  const score = (f) => (rec.has(f.id) ? 0 : 1e4) + (f.lc.startsWith(toks[0]) ? 0 : 2000) + ([21, 22, 25, 35, 36].includes(f.grp) ? 1500 : 0) + (f.lc.includes("raw") ? 0 : 200) + f.name.length * 3;
+  hits.sort((a, b) => score(a) - score(b));
+  res.hidden = false;
+  res.innerHTML = hits.length ? hits.slice(0, 40).map((f) => `<button type="button" data-fid="${esc(f.id)}">${esc(f.name)}<small>${num(f.n[0], 0)} kcal · ${num(f.n[1])} g protein per 100 g</small></button>`).join("") + (hits.length > 40 ? `<div class="notes" style="padding:0.5rem 0.75rem">${hits.length - 40} more. add a word to narrow it down.</div>` : "") : `<div class="notes" style="padding:0.75rem">no match. try fewer or simpler words, like “chicken breast” or “lentils”.</div>`;
+}
+let sT = null; $("f-q").addEventListener("input", () => { clearTimeout(sT); sT = setTimeout(doSearch, 120); });
+function pickFood(fid, last) {
+  const f = FOODS?.find((x) => x.id === fid); if (!f) return; sel = f;
+  $("f-name").textContent = f.name;
+  $("f-unit").innerHTML = `<option value="g">grams</option>` + f.m.map((m, i) => `<option value="${i}">${esc(m[0])} (${num(m[1])} g)</option>`).join("");
+  if (last && (last.unit === "g" || f.m[+last.unit])) { $("f-unit").value = last.unit; $("f-qty").value = last.qty; }
+  else { $("f-unit").value = f.m.length ? "0" : "g"; $("f-qty").value = f.m.length ? 1 : 100; }
+  $("f-add").hidden = false; $("f-res").hidden = true; prevFood(); $("f-qty").focus(); $("f-qty").select();
+}
+$("f-res").addEventListener("click", (e) => { const b = e.target.closest("button[data-fid]"); if (b) pickFood(b.dataset.fid); });
+$("f-recent").addEventListener("click", (e) => { const b = e.target.closest("button[data-fid]"); if (b) pickFood(b.dataset.fid, recentFoods().find((f) => f.fid === b.dataset.fid)); });
+function grams() { const q = parseFloat($("f-qty").value) || 0; const u = $("f-unit").value; return u === "g" ? q : q * sel.m[+u][1]; }
+function prevFood() { if (!sel) return; const g = grams(), n = sel.n; $("f-prev").textContent = `${num(g)} g · ${num((n[0] * g) / 100, 0)} kcal · ${num((n[1] * g) / 100)} g protein · ${num((n[3] * g) / 100)} g carbs · ${num((n[2] * g) / 100)} g fat`; }
+$("f-qty").addEventListener("input", prevFood); $("f-unit").addEventListener("change", prevFood);
+$("f-cancel").addEventListener("click", () => { $("f-add").hidden = true; sel = null; });
+$("f-add").addEventListener("submit", (e) => {
+  e.preventDefault(); if (!sel) return; const g = grams(); if (!(g > 0)) return;
+  const unit = $("f-unit").value, qty = parseFloat($("f-qty").value);
+  const food = { id: uid(), t: Date.now(), fid: sel.id, name: sel.name, g: Math.round(g * 10) / 10, qty, unit, label: unit === "g" ? num(g) + " g" : num(qty) + " × " + sel.m[+unit][0], n: sel.n.map((v) => (v == null ? null : Math.round(((v * g) / 100) * 1e4) / 1e4)) };
+  const date = fdDate; dayOf(date).foods.push(food); renderFood(); save("POST", "/api/fitness/foods", { day: date, food });
+  $("f-add").hidden = true; $("f-q").value = ""; sel = null; doSearch(); $("f-q").focus();
+});
+$("foods").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-del]"); if (!b) return;
+  const date = fdDate; const d = dayOf(date); const i = d.foods.findIndex((f) => f.id === b.dataset.del); if (i < 0) return;
+  const [f] = d.foods.splice(i, 1); renderFood(); save("DELETE", "/api/fitness/foods/" + encodeURIComponent(f.id));
+  toast("food removed", () => { dayOf(date).foods.splice(i, 0, f); renderFood(); save("POST", "/api/fitness/foods", { day: date, food: f }); });
+});
+function renderFood() {
+  $("fd-day").textContent = fmtDay(fdDate); $("fd-pick").value = fdDate;
+  const fs = days[fdDate]?.foods || [];
+  $("foods").innerHTML = fs.length ? fs.map((f) => `<div class="row"><span class="d" style="color:var(--fg)">${esc(f.name)}<small style="color:var(--comment)">${esc(f.label)} · ${num(f.g)} g</small></span><span class="k">${num(f.n[0], 0)} kcal</span><button class="ghost" data-del="${esc(f.id)}" aria-label="remove food">remove</button></div>`).join("") : `<div class="notice">${loaded ? `nothing logged ${fdDate === today() ? "yet today" : "this day"}. for a gap check, log everything you eat on a few typical days.` : "loading…"}</div>`;
+  const tot = (i) => fs.reduce((a, f) => a + (f.n[i] || 0), 0);
+  $("f-tot").innerHTML = fs.length ? [[0, "kcal"], [1, "g protein"], [3, "g carbs"], [2, "g fat"], [4, "g fiber"]].map(([i, u]) => `<span><b>${num(tot(i), 0)}</b>${u}</span>`).join("") : "";
+  $("f-recent").innerHTML = recentFoods().slice(0, 8).map((f) => `<button type="button" data-fid="${esc(f.fid)}" title="${esc(f.name)}">${esc(f.name.length > 28 ? f.name.slice(0, 26) + "…" : f.name)}</button>`).join("");
+}
+
+// ---------- gaps ----------
+const pidx = () => (prof.sex === "f" ? 4 : 0) + Math.max(0, ["19", "31", "51", "71"].indexOf(String(prof.age)));
+const target = (k) => (k === "prot" && prof.kg > 0 ? Math.round(prof.kg * 1.6) : T[k][pidx()]);
+function renderGaps() {
+  $("p-sex").value = prof.sex; $("p-age").value = String(prof.age); if (document.activeElement !== $("p-kg")) $("p-kg").value = prof.kg || "";
+  const n = +$("g-days").value; const end = today(); const start = addDays(end, -(n - 1));
+  const ds = Object.keys(days).filter((d) => d >= start && d <= end && days[d].foods.length).sort();
+  if (!ds.length) { $("g-title").textContent = loaded ? "no food logged in this period" : "loading…"; $("g-names").textContent = ""; $("g-sub").textContent = "Log everything you eat for at least three typical days, then come back. More days give a steadier average."; $("g-bars").innerHTML = ""; return; }
+  const sum = new Array(NUT.length).fill(0), miss = new Array(NUT.length).fill(0), top = NUT.map(() => new Map()); let cnt = 0;
+  for (const d of ds) for (const f of days[d].foods) { cnt++; f.n.forEach((v, i) => { if (v == null) miss[i]++; else { sum[i] += v; top[i].set(f.name, (top[i].get(f.name) || 0) + v); } }); }
+  const avg = sum.map((s) => s / ds.length);
+  const keysOf = (k) => (k === "epadha" ? ["epa", "dha"] : [k]);
+  const rows = [];
+  for (const [g, keys] of GROUPS) for (const k of keys) {
+    const ks = keysOf(k).map((x) => NI[x]); const [lbl, unit] = LABEL[k] || [NUT[NI[k]][1], NUT[NI[k]][2]];
+    const v = ks.reduce((a, i) => a + avg[i], 0); const t = target(k);
+    const m = new Map(); for (const i of ks) for (const [a, b] of top[i]) m.set(a, (m.get(a) || 0) + b);
+    let best = null; for (const [a, b] of m) if (!best || b > best[1]) best = [a, b];
+    rows.push({ k, g, lbl, unit, t, v, pct: (v / t) * 100, miss: Math.max(...ks.map((i) => miss[i])), top: best });
+  }
+  const gaps = rows.filter((r) => !LIMIT[r.k] && r.pct < 50).sort((a, b) => a.pct - b.pct);
+  const border = rows.filter((r) => !LIMIT[r.k] && r.pct >= 50 && r.pct < 80);
+  const over = rows.filter((r) => LIMIT[r.k] && r.pct > 100);
+  $("g-title").textContent = gaps.length ? `likely short on ${gaps.length} nutrient${gaps.length > 1 ? "s" : ""}` : border.length ? "no clear gaps, a few borderline" : "no gaps found";
+  $("g-names").textContent = gaps.length ? gaps.map((r) => r.lbl).join(", ") : border.length ? border.map((r) => r.lbl).join(", ") : "everything above 80%";
+  $("g-names").classList.toggle("ok", !gaps.length && !border.length);
+  $("g-sub").textContent = `Average over ${ds.length} logged day${ds.length > 1 ? "s" : ""} (${cnt} entries): ${num(avg[0], 0)} kcal and ${num(avg[1], 0)} g protein a day. ` + (gaps.length && border.length ? `Borderline: ${border.map((r) => r.lbl).join(", ")}. ` : "") + (over.length ? "Sodium is above the 2,300 mg daily limit. " : "") + (ds.length < 3 ? "Log at least three days for a fair picture." : "");
+  const order = (r) => (LIMIT[r.k] ? 999 : r.pct);
+  $("g-bars").innerHTML = GROUPS.map(([g]) => {
+    const rs = rows.filter((r) => r.g === g).sort((a, b) => order(a) - order(b));
+    return `<section class="panel"><div class="section-title"><span><span class="accent">&gt;</span>${esc(g)}</span></div><div class="bars">${rs.map((r) => {
+      const cls = LIMIT[r.k] ? (r.pct > 100 ? "over" : "limit") : r.pct < 50 ? "low" : r.pct < 80 ? "mid" : "";
+      const sub = []; if (r.top && r.top[1] > 0 && !LIMIT[r.k]) sub.push("top: " + r.top[0]); if (r.miss / cnt > 0.15) sub.push(`no data for ${r.miss}/${cnt} entries`); if (LIMIT[r.k]) sub.push("upper limit, not a target");
+      return `<div class="bar ${cls}"><div class="n">${esc(r.lbl)}${sub.length ? `<small>${esc(sub.join(" · "))}</small>` : ""}</div><div class="track" aria-hidden="true"><i style="width:${Math.min(150, r.pct) / 1.5}%"></i></div><div class="p">${num(r.pct, 0)}%<small>${num(r.v)} / ${num(r.t)} ${esc(r.unit)}</small></div></div>`;
+    }).join("")}</div></section>`;
+  }).join("");
+}
+$("g-days").addEventListener("change", renderGaps);
+function profChange() { prof = { sex: $("p-sex").value, age: $("p-age").value, kg: parseFloat($("p-kg").value) || null }; renderGaps(); save("PUT", "/api/fitness/profile", prof); }
+$("p-sex").addEventListener("change", profChange); $("p-age").addEventListener("change", profChange);
+let kgT = null; $("p-kg").addEventListener("input", () => { clearTimeout(kgT); kgT = setTimeout(profChange, 600); });
+
+// ---------- data ----------
+const csvc = (v) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+function download(name, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+$("x-sets").addEventListener("click", () => {
+  const r = [["date", "time", "exercise", "progression", "measure", "value", "assistance", "note"]];
+  for (const s of allSets()) r.push([s.date, new Date(s.t).toLocaleTimeString(), s.ex, s.lvl, s.kind === "h" ? "seconds" : "reps", s.v, s.band, s.note]);
+  download(`sets-${today()}.csv`, r.map((x) => x.map(csvc).join(",")).join("\n"));
+});
+$("x-foods").addEventListener("click", () => {
+  const r = [["date", "food", "usda_id", "amount", "grams", ...NUT.map((n) => `${n[1]} (${n[2]})`)]];
+  for (const d of Object.keys(days).sort()) for (const f of days[d].foods) r.push([d, f.name, f.fid, f.label, f.g, ...f.n.map((v) => v ?? "")]);
+  download(`food-${today()}.csv`, r.map((x) => x.map(csvc).join(",")).join("\n"));
+});
+$("i-file").addEventListener("change", async (e) => {
+  const file = e.target.files[0]; if (!file) return; const m = $("i-msg");
+  try {
+    const o = JSON.parse(await file.text()); if (!o || typeof o.days !== "object") throw new Error("not a backup from this log");
+    const entries = Object.entries(o.days).filter(([d]) => /^\d{4}-\d\d-\d\d$/.test(d));
+    // The server's JSON body limit is 64 KB, so send days in batches under ~48 KB.
+    let batch = {}, size = 0, done = 0;
+    const flush = async () => { if (!size) return; await api("POST", "/api/fitness/import", { days: batch }); done += Object.keys(batch).length; m.textContent = `imported ${done} of ${entries.length} days…`; batch = {}; size = 0; };
+    for (const [d, v] of entries) {
+      const day = { sets: Array.isArray(v.sets) ? v.sets.map(({ date, ...s }) => s) : [], foods: Array.isArray(v.foods) ? v.foods : [] };
+      const len = JSON.stringify(day).length;
+      if (len > 48000) throw new Error(`day ${d} is too large to import`);
+      if (size + len > 48000) await flush();
+      batch[d] = day; size += len;
+    }
+    await flush();
+    if (o.profile) await api("PUT", "/api/fitness/profile", o.profile);
+    m.textContent = `imported ${done} day${done === 1 ? "" : "s"}.`; await load();
+  } catch (err) { m.textContent = "import stopped: " + err.message + ". days before the error were saved."; await load(); }
+  e.target.value = "";
+});
+function renderData() {
+  const ds = Object.keys(days).filter((d) => days[d].sets.length || days[d].foods.length).sort();
+  const ns = ds.reduce((a, d) => a + days[d].sets.length, 0), nf = ds.reduce((a, d) => a + days[d].foods.length, 0);
+  $("d-stats").innerHTML = [["days logged", ds.length], ["sets", ns], ["food entries", nf], ["first entry", ds.length ? fmtDay(ds[0]) : "–"]].map(([l, v]) => `<div class="card"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div></div>`).join("");
+}
+
+function renderAll() { renderTrain(); renderFood(); if (!$("v-gaps").hidden) renderGaps(); if (!$("v-data").hidden) renderData(); }
+
+setKind("r"); renderAll(); route();
+load();
+loadFoods();
+}
+</script>
+</body>
+</html>
