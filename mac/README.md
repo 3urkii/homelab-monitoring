@@ -21,6 +21,10 @@ Ring → Mac (only host that talks to the ring) → Dashboard LXC `/srv/oura/` �
 
 Oura's own (`ring` firmware 0x5a / `nssa`) → `stager` → open_health `signals` estimate. Ring 5 fw 2.2.2 emits no 0x5a even with `sleep-analyze --force` (only `bedtime_period`), so `stager` is the live source.
 
+## Sleep score (`lib/oura_sleep_score.js`)
+
+Estimate of Oura's Sleep Score, computed on the `pickStaging` hypnogram (replaces open_health's norms `sleep_score`, which used its own `signals` staging and disagreed with the cards). Fit 2026-12-16 to the owner's official Oura export, 144 `long_sleep` nights 2026-07-16..2026-12-08 (`sleepmodel.csv` ↔ `dailysleep.csv`): weights exact (total .35, restfulness .15, efficiency/rem/deep/latency/timing .10); each contributor piecewise-linear in one input (total h, efficiency %, rem/deep min, latency min, local midpoint of the staged window, wake bouts ≥1 min). Timing fit from 2026-09-15 only (Oura still learning chronotype before). Restfulness has no exportable input, wake bouts are a proxy (MAE ~5). Held-out (≥2026-11-08) error on Oura's hypnograms: MAE ~1, max 4. On stager staging the error is unknown: the Oura app and open_oura can't share the ring, so no night has both. Local time comes from summary `tz`.
+
 ## LXC setup (root, Debian)
 
 - `apt-get install rsync python3` (`rrsync` ships with rsync ≥ 3.2.4)

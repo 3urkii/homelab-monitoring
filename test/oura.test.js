@@ -78,6 +78,8 @@ test('buildNights sorts by wake date and uses the chosen staging', () => {
   assert.equal(ns[1].hrv, 70.4);
   assert.equal(ns[1].skinTemp, 35.42);
   assert.equal(ns[1].breathRate, null);
+  assert.equal(typeof ns[1].sleepScore, 'number');
+  assert.equal('normsScore' in ns[1], false);
   assert.deepEqual(buildNights({}), []);
 });
 
@@ -90,8 +92,19 @@ test('buildNightDetail returns hypnogram, series, autonomic and quality', () => 
   assert.equal(d.autonomic.hr_wake, 60);   // T0+10  -> epoch 0 (wake)
   assert.equal(d.autonomic.hr_deep, 50);   // T0+100 -> epoch 3 (deep)
   assert.equal(d.stagerQuality.meanConfidence, 80.1);
-  assert.deepEqual(d.normsScoreComponents, [{ key: 'duration', score: 60, weight: 0.33 }]);
+  assert.deepEqual(d.sleepScoreContributors.map((c) => c.key),
+    ['total_sleep', 'efficiency', 'restfulness', 'rem_sleep', 'deep_sleep', 'latency', 'timing']);
+  assert.equal('normsScoreComponents' in d, false);
   assert.equal(buildNightDetail({ nights: [night()] }, '1999-01-01'), null);
+});
+
+test('sleep score timing uses the summary tz', () => {
+  // stager hypnogram midpoint is T0 + 120 s; T0 = 2027-01-15T08:00:00Z
+  const at = (tz) => buildNightDetail({ tz, nights: [night({ stager: stagerFor })] }, '2027-01-02')
+    .sleepScoreContributors.find((c) => c.key === 'timing');
+  assert.notEqual(at(-5).score, at(0).score);
+  assert.equal(buildNights({ tz: -5, nights: [night({ stager: stagerFor })] })[0].sleepScore,
+    buildNightDetail({ tz: -5, nights: [night({ stager: stagerFor })] }, '2027-01-02').sleepScore);
 });
 
 test('buildActivity sorts days and rounds', () => {
