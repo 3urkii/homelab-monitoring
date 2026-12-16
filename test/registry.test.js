@@ -93,6 +93,13 @@ test('buildBrief runs briefs, survives failures and slow modules, and gates pers
   assert.equal('mine' in stranger.modules, false);
 });
 
+test('buildBrief carries the owner name, trimmed, or null', async () => {
+  const instances = [makeInstance(def('ok', 'home'), { brief: () => ({ n: 1 }) })];
+  assert.equal((await buildBrief(instances, req(), { ownerName: ' burkii ' })).owner, 'burkii');
+  assert.equal((await buildBrief(instances, req())).owner, null);
+  assert.equal((await buildBrief(instances, req(), { ownerName: '  ' })).owner, null);
+});
+
 test('every module has a unique id, a known area and a title', () => {
   const ids = new Set();
   for (const m of MODULES) {

@@ -1,4 +1,7 @@
 module.exports = {
+  // Optional: your name, shown in Today's greeting ("Good evening, burkii."). Leave out for none.
+  ownerName: 'burkii',
+
   server: {
     port: 3000,
     pollIntervalMs: 10_000,

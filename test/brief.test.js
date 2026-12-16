@@ -124,6 +124,13 @@ test('summary: a calendar that is not updating never reads as a free day', () =>
   assert.equal(summarySentence({ events, failed: ['work'] }, at('2026-12-15T16:00:00Z')), "Good afternoon. Some calendars aren't updating.");
 });
 
+test('summary: owner name in the greeting', () => {
+  const events = [day('Standup', '2026-12-15T09:30:00Z', '2026-12-15T09:45:00Z')];
+  assert.equal(summarySentence({ events, failed: [] }, morning, undefined, 'burkii'), 'Good morning, burkii. 1 meeting, first at 09:30.');
+  assert.equal(summarySentence(null, morning, undefined, 'burkii'), 'Good morning, burkii.');
+  assert.equal(summarySentence({ events: [], failed: [] }, morning, undefined, ''), 'Good morning. Clear day.');
+});
+
 test('weather note: a stale forecast says so', () => {
   assert.equal(weatherNote({ stale: true }), 'cached forecast, not updating');
   assert.equal(weatherNote({ stale: false }), '');

@@ -27,8 +27,9 @@
     return `${plural(left.length, 'meeting')} left, next at ${hm(next.start, zone)}.`;
   }
 
-  function summarySentence(cal, now, zone) {
-    const g = greeting(now, zone);
+  // name: the owner's name for the greeting ("Good evening, burkii."); none → plain greeting.
+  function summarySentence(cal, now, zone, name) {
+    const g = name ? `${greeting(now, zone)}, ${name}` : greeting(now, zone);
     if (!cal || cal.error) return `${g}.`;
     const events = cal.events || [];
     if (!cal.failed?.length) return `${g}. ${daySentence(events, now, zone)}`;
