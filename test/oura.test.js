@@ -107,6 +107,24 @@ test('sleep score timing uses the summary tz', () => {
     buildNightDetail({ tz: -5, nights: [night({ stager: stagerFor })] }, '2027-01-02').sleepScore);
 });
 
+test('readiness appears once there is enough history', () => {
+  assert.equal(buildNights({ tz: 0, nights: [night({ stager: stagerFor })] })[0].readiness, null);
+  const days = ['2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07'];
+  const nights = days.map((ymd, i) => night({
+    ymd, wake_ymd: ymd, start_unix: T0 + i * 86400,
+    stager: { ...stagerFor, t0_unix: T0 + i * 86400 },
+    series_t: { hr: [[T0 + i * 86400 + 30, 55], [T0 + i * 86400 + 90, 50]] },
+  }));
+  const summary = { tz: 0, nights, activity_daily: { '2027-01-01': { active_kcal: 300 } } };
+  const last = buildNights(summary).at(-1);
+  assert.equal(typeof last.readiness, 'number');
+  const d = buildNightDetail(summary, '2027-01-07');
+  assert.equal(d.readiness, last.readiness);
+  assert.ok(d.readinessDetail.missing.includes('hrv_balance'));
+  assert.ok(d.readinessDetail.contributors.some((c) => c.key === 'resting_heart_rate'));
+  assert.equal(d.readinessDetail.temperature.penalty, 0);
+});
+
 test('buildActivity sorts days and rounds', () => {
   const a = buildActivity({ activity_daily: { '2027-01-02': { steps: 99.6, active_kcal: 10.2, total_kcal: 1800.4, distance_m: 70 }, '2027-01-01': { steps: 1 } } });
   assert.deepEqual(a.map((d) => d.ymd), ['2027-01-01', '2027-01-02']);

@@ -276,6 +276,12 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
     deep_sleep: 'deep', latency: 'latency', timing: 'timing',
   };
 
+  const READY_LABEL = {
+    previous_night: 'previous night', sleep_balance: 'sleep balance', sleep_regularity: 'regularity',
+    hrv_balance: 'hrv balance', resting_heart_rate: 'resting hr', recovery_index: 'recovery≈',
+    previous_day_activity: 'previous day≈', activity_balance: 'activity balance≈',
+  };
+
   const state = { nights: [], activity: [], idx: -1, dayIdx: -1, days: 30, view: 'sleep', generatedAt: null, charts: {} };
 
   function cssVar(name) {
@@ -342,7 +348,7 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
       card('spo2', fmt(n.spo2, 0) + '<small>%</small>', 'average'),
       card('skin temp', fmt(n.skinTemp, 1) + '<small>°C</small>', 'nightly'),
       card('deep · rem', fmtH(n.deepMin) + '', 'rem ' + fmtH(n.remMin)),
-      card('sleep score', fmt(n.sleepScore, 0), 'Oura-fit estimate'),
+      card('sleep · readiness', fmt(n.sleepScore, 0), 'readiness ' + fmt(n.readiness, 0) + ' · Oura-fit estimates'),
     ].join('');
   }
 
@@ -569,6 +575,19 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
       }
       notes.push('sleep score: Oura\'s formula fit to the Oura export (about ±1 on Oura\'s staging); ' +
         'computed on the staging above, so only as close as that staging; restfulness is approximate');
+      const rd = d.readinessDetail;
+      if (rd) {
+        notes.push('readiness parts: ' + rd.contributors
+          .map((c) => (READY_LABEL[c.key] || c.key) + ' ' + c.score).join(' · ') +
+          (rd.temperature ? ' · temp ' + (rd.temperature.deviation >= 0 ? '+' : '') + fmt(rd.temperature.deviation, 2, '°C') +
+            (rd.temperature.penalty ? ' (−' + fmt(rd.temperature.penalty, 1) + ')' : '') : ''));
+        if (rd.missing.length || !rd.temperature) {
+          notes.push('readiness waiting for history: ' + rd.missing.map((k) => READY_LABEL[k] || k)
+            .concat(rd.temperature ? [] : ['temperature']).join(', '));
+        }
+        notes.push('readiness: Oura\'s formula fit to the Oura export (about ±2.5 on Oura\'s inputs); baselines from ' +
+          'open_oura nights only; recovery and activity parts are approximate');
+      }
       $('notes').innerHTML = notes.map(esc).join('<br>');
       $('notes').hidden = false;
     } catch (err) {
