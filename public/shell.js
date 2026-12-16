@@ -372,6 +372,7 @@
 
   function mount() {
     if (document.getElementById('appNav')) return;
+    if (!NT) { console.warn('[shell] nav-tree.js is not loaded; no navigation on this page'); return; }
     let nav = readCache();
 
     const side = document.createElement('nav');
@@ -427,10 +428,16 @@
     mountCommandBar(() => nav);
 
     // Glance values for the tree and the strip: drawn without them, filled in when they come.
-    fetch(`/api/today?day=${localDay()}`, { cache: 'no-store' })
-      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
-      .then((today) => { values = NT.glanceValues(today); fillValues(values); })
-      .catch((err) => console.warn(`[shell] couldn't load values: ${err.message}`));
+    // On Today, today.js already polls /api/today and hands each answer over (homelab:today),
+    // so the gutter follows the cards there without a second request.
+    const useToday = (today) => { values = NT.glanceValues(today); fillValues(values); };
+    document.addEventListener('homelab:today', (e) => useToday(e.detail));
+    if (!NT.isCurrent('/', location.pathname)) {
+      fetch(`/api/today?day=${localDay()}`, { cache: 'no-store' })
+        .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+        .then(useToday)
+        .catch((err) => console.warn(`[shell] couldn't load values: ${err.message}`));
+    }
 
     document.addEventListener('homelab:themechange', showStatus);
     setInterval(showStatus, 30_000);

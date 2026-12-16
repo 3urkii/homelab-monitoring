@@ -93,3 +93,19 @@ test('glanceValues: hero value and status by module id', () => {
   });
   assert.deepEqual(NavTree.glanceValues(null), {});
 });
+
+test('every page that loads shell.js loads nav-tree.js before it', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '..');
+  const pages = ['public', 'private'].flatMap((dir) => fs.readdirSync(path.join(root, dir))
+    .filter((f) => f.endsWith('.html')).map((f) => path.join(dir, f)));
+  const shellPages = pages.filter((p) => fs.readFileSync(path.join(root, p), 'utf8').includes('src="/shell.js"'));
+  assert.ok(shellPages.length >= 9);
+  const missing = shellPages.filter((p) => {
+    const html = fs.readFileSync(path.join(root, p), 'utf8');
+    const tree = html.indexOf('src="/nav-tree.js"');
+    return tree < 0 || tree > html.indexOf('src="/shell.js"');
+  });
+  assert.deepEqual(missing, []);
+});
