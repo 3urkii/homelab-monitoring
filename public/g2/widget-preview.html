@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Widget preview</title>
+</head>
+<body style="background:#0b0f0c;color:#cfe8d4;font:14px system-ui,sans-serif">
+  <!-- Draws the Dashboard widget (widget/layout.json + /api/g2/widget) as a plugin page,
+       so the EvenHub simulator renders it with the glasses' own text drawing.
+       ?view=card (default) or ?view=expanded. A dev tool; the widget itself never loads this. -->
+  <p id="status">loading...</p>
+  <script type="module">
+    import { waitForEvenAppBridge, CreateStartUpPageContainer, RebuildPageContainer, TextContainerProperty } from './even_hub_sdk.js';
+    const status = document.getElementById('status');
+    const q = new URLSearchParams(location.search);
+    const view = q.get('view') || 'card';
+    try {
+      const [layout, data] = await Promise.all([
+        fetch('./widget/layout.json', { cache: 'no-store' }).then((r) => r.json()),
+        fetch('/api/g2/widget', { cache: 'no-store' }).then((r) => r.json()),
+      ]);
+      // ?alerts=N: draw the title the server sends while N alerts are firing
+      if (q.get('alerts')) data.title = `${q.get('alerts')} alert${q.get('alerts') === '1' ? '' : 's'} firing`;
+      const bridge = await waitForEvenAppBridge();
+      const textObject = layout[view].textObject.map((c, i) => new TextContainerProperty({
+        ...c,
+        isEventCapture: i === 0 ? 1 : 0,
+        content: data[c.containerName] || ' ',
+      }));
+      const page = { containerTotalNum: textObject.length, textObject };
+      let result = await bridge.createStartUpPageContainer(new CreateStartUpPageContainer(page));
+      if (result !== 0) result = (await bridge.rebuildPageContainer(new RebuildPageContainer(page))) ? 0 : result;
+      status.textContent = `${view}: ${result === 0 ? 'drawn' : 'FAILED ' + result}`;
+      console.log(status.textContent, JSON.stringify(data));
+    } catch (err) {
+      status.textContent = `error: ${err.message}`;
+      console.error(err);
+    }
+  </script>
+</body>
+</html>

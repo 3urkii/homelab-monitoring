@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { buildG2Widget, widgetManifest, FIELDS, AGENDA_ROWS, SUMMARY_MAX, EVENT_MAX, EVENT_LONG_MAX } = require('../lib/g2_widget.js');
+const { buildG2Widget, widgetManifest, widgetLayout, FIELDS, AGENDA_ROWS, LAYOUT } = require('../lib/g2_widget.js');
+const { loadFont, LINE_PX } = require('../lib/g2_font.js');
 const layout = require(path.join(__dirname, '..', 'public', 'g2', 'widget', 'layout.json'));
 
 const bytes = (s) => Buffer.byteLength(s, 'utf8');
@@ -24,44 +25,66 @@ function mkModules() {
   };
 }
 
-test('widget: meetings and a lab badge, nothing else', () => {
-  const w = buildG2Widget(mkModules(), { now: NOW, zone: Z });
+// Widths are measured in the glasses' own font.
+let font;
+test.before(async () => { font = await loadFont(); });
+const build = (m, opts = {}) => buildG2Widget(m, { now: NOW, zone: Z, font, ...opts });
+
+test('widget: meetings and a homelab status, nothing else', () => {
+  const m = mkModules();
+  m.calendar.events[2] = ev('Design review with the whole team and the extended crew', '14:00', '15:00');
+  const w = build(m);
   assert.deepEqual(Object.keys(w).sort(), [...FIELDS].sort());
   assert.equal(w.title, 'Good morning');
-  assert.equal(w.lab, 'Homelab 4/4');
+  assert.equal(w.lab.trim(), 'Homelab 4/4');
   assert.equal(w.summary, 'On now till 09:45, 1 more');
   // past events left out, the ongoing one as "now", tomorrow's first at the end
-  assert.equal(w.times, 'all day\nnow\n14:00\ntmrw');
-  assert.equal(w.events, 'Birthday\nStandup\nDesign review with~\n09:00 Dentist');
-  assert.equal(w.eventsLong.split('\n')[2], 'Design review with the whole~');
-  assert.equal(w.ends, '\nto 09:45\nto 15:00\n');
-  // no weather or sleep on the widget
-  assert.ok(!/rain|HRV|\dC\b/i.test(Object.values(w).join('\n')));
+  assert.equal(w.times, 'all day\nnow\n14:00\n09:00');
+  assert.equal(w.events, 'Birthday\nStandup\nDesign review with the wh...\nDentist, tomorrow');
+  assert.equal(w.eventsLong.split('\n')[2], 'Design review with the whole team and t...');
+  assert.equal(w.ends, '\nto 09:45\nto 15:00\ntomorrow');
+  assert.ok(!/rain|HRV|\dC\b/i.test(Object.values(w).join('\n')), 'no weather or sleep');
   for (const f of ['events', 'eventsLong', 'ends']) assert.equal(w[f].split('\n').length, w.times.split('\n').length, f);
-  assert.ok(w.summary.length <= SUMMARY_MAX);
-  for (const t of w.events.split('\n')) assert.ok(t.length <= EVENT_MAX, t);
-  for (const t of w.eventsLong.split('\n')) assert.ok(t.length <= EVENT_LONG_MAX, t);
 });
 
-test('widget: greeting follows the hour in the zone', () => {
-  const g = (iso) => buildG2Widget({}, { now: at(iso), zone: Z }).title;
-  assert.equal(g('2026-12-15T13:00:00Z'), 'Good afternoon');
-  assert.equal(g('2026-12-15T19:00:00Z'), 'Good evening');
-  assert.equal(buildG2Widget({}, { now: NOW, zone: 'America/New_York' }).title, 'Up late');
+test('widget: every line fits its box in the glasses font', () => {
+  const m = mkModules();
+  m.calendar.events = Array.from({ length: 8 }, (_, i) => ev(`Quarterly planning and budget review ${i}`, `1${i}:00`, `1${i}:30`));
+  const w = build(m);
+  for (const [view, boxes] of Object.entries(LAYOUT)) {
+    for (const [name, [, , width, lines]] of Object.entries(boxes)) {
+      const text = w[name].split('\n');
+      assert.ok(text.length <= lines, `${view}/${name}: ${text.length} lines in a ${lines}-line box`);
+      for (const t of text) assert.ok(font.width(t) <= width, `${view}/${name}: "${t}" is ${font.width(t)} px in ${width}`);
+    }
+  }
+});
+
+test('widget: the status ends near the right edge of its box', () => {
+  const w = build(mkModules());
+  const slack = LAYOUT.card.lab[2] - font.width(w.lab);
+  assert.ok(slack >= 0 && slack <= 2 * font.width(' '), `slack ${slack}px`);
+  assert.equal(LAYOUT.card.lab[2], LAYOUT.expanded.lab[2], 'one string, so one box width');
 });
 
 test('widget: summary says what is next, or that the day is done', () => {
   const m = mkModules();
-  assert.equal(buildG2Widget(m, { now: at('2026-12-15T07:00:00Z'), zone: Z }).summary, '3 left, next in 1h');
-  assert.equal(buildG2Widget(m, { now: at('2026-12-15T16:00:00Z'), zone: Z }).summary, 'No more meetings today');
+  assert.equal(build(m, { now: at('2026-12-15T07:00:00Z') }).summary, '3 left, next in 1h');
+  assert.equal(build(m, { now: at('2026-12-15T16:00:00Z') }).summary, 'No more meetings today');
   m.calendar.events = [];
-  assert.equal(buildG2Widget(m, { now: NOW, zone: Z }).summary, 'No meetings today');
+  assert.equal(build(m).summary, 'No meetings today');
+});
+
+test('widget: greeting follows the hour in the zone', () => {
+  assert.equal(build({}, { now: at('2026-12-15T13:00:00Z') }).title, 'Good afternoon');
+  assert.equal(build({}, { now: at('2026-12-15T19:00:00Z') }).title, 'Good evening');
+  assert.equal(build({}, { zone: 'America/New_York' }).title, 'Up late');
 });
 
 test('widget: a busy day is capped with "+N more"', () => {
   const m = mkModules();
   m.calendar.events = Array.from({ length: 8 }, (_, i) => ev(`Call ${i}`, `1${i}:00`, `1${i}:30`));
-  const w = buildG2Widget(m, { now: NOW, zone: Z });
+  const w = build(m);
   assert.equal(w.summary, '8 left, next in 20m');
   const titles = w.events.split('\n');
   assert.equal(titles.length, AGENDA_ROWS);
@@ -73,19 +96,28 @@ test('widget: problems never read as a good day', () => {
   const m = mkModules();
   m.calendar = { allDay: [], events: [], tomorrow: null, failed: ['work'] };
   m.monitoring = { status: 'degraded', up: 3, total: 4, alerts: 2 };
-  const w = buildG2Widget(m, { now: NOW, zone: Z });
+  const w = build(m);
   assert.equal(w.summary, 'work not updating');
-  assert.equal(w.lab, 'Homelab 3/4');
+  assert.equal(w.lab.trim(), 'Homelab 3/4');
   assert.equal(w.title, '2 alerts firing');
-  assert.equal(buildG2Widget({ monitoring: { up: 4, total: 4, alerts: 1 } }, { now: NOW, zone: Z }).title, '1 alert firing');
-  assert.equal(buildG2Widget({ monitoring: { error: 'x' } }, { now: NOW, zone: Z }).lab, 'Homelab ?');
+  assert.equal(build({ monitoring: { up: 4, total: 4, alerts: 1 } }).title, '1 alert firing');
+  assert.equal(build({ monitoring: { error: 'x' } }).lab.trim(), 'Homelab ?');
 });
 
 test('widget: modules that failed or are hidden', () => {
-  const w = buildG2Widget({ calendar: { error: 'x' } }, { now: NOW, zone: Z });
+  const w = build({ calendar: { error: 'x' } });
   assert.equal(w.summary, 'Calendar unavailable');
   assert.equal(w.events, '');
   assert.equal(w.lab, '');
+});
+
+test('widget: without the font it still works, with rough widths', () => {
+  assert.equal(buildG2Widget(mkModules(), { now: NOW, zone: Z }).summary, 'On now till 09:45, 1 more');
+});
+
+test('layout.json is generated from LAYOUT, in whole 27 px lines', () => {
+  assert.deepEqual(layout, widgetLayout());
+  for (const v of Object.values(layout)) for (const c of v.textObject) assert.equal(c.height % LINE_PX, 0, c.containerName);
 });
 
 test('manifest: endpoint, interval and bindings for every layout container', () => {
@@ -123,4 +155,14 @@ test('layout: both views valid and within their canvas', () => {
     // ...and each one different on the same page.
     assert.equal(new Set(v.textObject.map((c) => c.zOrderIndex)).size, z || 1, `${view}: duplicate zOrderIndex`);
   }
+});
+
+test('widget: tomorrow keeps the time column and its label survives a long title', () => {
+  const m = mkModules();
+  m.calendar.tomorrow = { ...m.calendar.tomorrow, title: 'Annual dentist appointment downtown with parking' };
+  const w = build(m);
+  const last = w.events.split('\n').pop();
+  assert.ok(last.endsWith('..., tomorrow'), last);
+  assert.ok(font.width(last) <= LAYOUT.card.events[2]);
+  assert.match(w.times.split('\n').pop(), /^\d\d:\d\d$/);
 });
