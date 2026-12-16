@@ -1,16 +1,21 @@
 /* Shared navigation for every page.
  *
- *   Sidebar      wide windows (≥ 1000px): Today, then each area (me · home · learn · lab)
- *                and its pages, with search at the top.
- *   Tab bar      narrower windows: Today and one tab per area. An area with one page
- *                links to it; an area with several opens a sheet listing them.
+ *   Sidebar      wide windows (≥ 1000px): a terminal-style tree (├─ me/ │ └─ sleep …) under a
+ *                prompt line showing where you are (~/home/lights$), search, and a status
+ *                line (theme, clock) at the bottom. Each module's first row carries its
+ *                Today glance value (hero value; a dot for problems, and "up" in lab).
+ *   Tab bar      narrower windows: Today and one tab per area; every tab is a link, an area's
+ *                to its first page that isn't external.
+ *   Strip        narrower windows, under the header: the current area's pages as tabs, with
+ *                the same values. Left out on Today and in single-page areas.
  *   Command bar  ⌘K / Ctrl+K, the sidebar's search, or the search chip in the header:
  *                jump to a page, switch theme, open the TV/camera/weather sheets, and
  *                control lights, scenes and the TV.
  *
  * Areas and pages come from /api/modules (personal pages are left out where the
  * visitor may not see them). The last answer is kept in localStorage so the sidebar
- * draws at once on the next page. Styles are in theme.css ("App shell").
+ * draws at once on the next page; values come from one /api/today fetch and fill in place.
+ * The tree logic is in nav-tree.js (window.NavTree). Styles are in theme.css ("App shell").
  */
 (function () {
   'use strict';
@@ -335,6 +340,34 @@
     });
   }
 
+  /* ---------------- Values and status line ---------------- */
+
+  function localDay(d = new Date()) {
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+
+  const DOT_STATUS = new Set(['up', 'degraded', 'down']);
+
+  // values: NavTree.glanceValues(). A slot whose module has no value stays empty.
+  function fillValues(values) {
+    document.querySelectorAll('#appNav [data-value-for], #appStrip [data-value-for]').forEach((slot) => {
+      const v = values[slot.dataset.valueFor];
+      // A dot only where it says something: any problem, and "up" for lab machines and servers.
+      const area = slot.closest('[data-area]')?.dataset.area;
+      const showDot = v && DOT_STATUS.has(v.status) && (v.status !== 'up' || area === 'lab');
+      const dot = showDot ? `<span class="app-tree-dot" data-status="${v.status}" aria-hidden="true"></span>` : '';
+      slot.innerHTML = v ? dot + esc(v.value ?? '') : '';
+    });
+  }
+
+  function showStatus() {
+    const theme = document.querySelector('#appNav .app-status-theme');
+    const clock = document.querySelector('#appNav .app-status-clock');
+    if (theme) theme.textContent = window.homelabTheme?.current() || '';
+    if (clock) clock.textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  }
+
   /* ---------------- Mount ---------------- */
 
   function mount() {
@@ -355,6 +388,7 @@
     strip.id = 'appStrip';
     strip.className = 'app-strip';
 
+    let values = {};
     function draw() {
       side.innerHTML = sidebarHtml(nav);
       tabs.innerHTML = tabbarHtml(nav);
@@ -366,12 +400,15 @@
         strip.dataset.area = at.area.id;
         strip.setAttribute('aria-label', `${at.area.label} pages`);
       }
+      fillValues(values);
+      showStatus();
     }
     draw();
     document.body.prepend(side);
     document.body.appendChild(tabs);
     const header = document.querySelector('.page-header');
     if (header) header.after(strip); else document.body.prepend(strip);
+    showStatus();
     document.documentElement.classList.add('has-shell');
 
     // Search chip in the header, for windows without the sidebar.
@@ -388,6 +425,15 @@
     }
 
     mountCommandBar(() => nav);
+
+    // Glance values for the tree and the strip: drawn without them, filled in when they come.
+    fetch(`/api/today?day=${localDay()}`, { cache: 'no-store' })
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then((today) => { values = NT.glanceValues(today); fillValues(values); })
+      .catch((err) => console.warn(`[shell] couldn't load values: ${err.message}`));
+
+    document.addEventListener('homelab:themechange', showStatus);
+    setInterval(showStatus, 30_000);
 
     fetch('/api/modules', { cache: 'no-store' })
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })

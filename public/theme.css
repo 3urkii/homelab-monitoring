@@ -1009,8 +1009,10 @@ html:has(.tv-remote-sheet[open]) { overflow: hidden; }
 /* ============================================================
    App shell, mounted by shell.js on every page with data-style
    ------------------------------------------------------------
-   ≥ 1000px  sidebar (.app-nav) on the left; body leaves room for it.
-   < 1000px  tab bar (.app-tabbar) at the bottom, area sheets (.app-sheet).
+   ≥ 1000px  sidebar (.app-nav) on the left, a tree of fixed-height rows
+             (.app-tree-row); body leaves room for it.
+   < 1000px  tab bar (.app-tabbar) at the bottom, sibling strip (.app-strip)
+             under the page header.
    Always    command bar (.cmdk) on ⌘K / Ctrl+K and the search chip.
    The shell is flat in both styles: it takes the page's colours and
    always uses the mono font, so it reads as one frame around the pages.
@@ -1108,6 +1110,13 @@ html:has(.tv-remote-sheet[open]) { overflow: hidden; }
   margin-left: auto; padding-left: 0.75rem;
   color: var(--comment); font-size: 0.72rem; white-space: nowrap;
 }
+.app-tree-dot {
+  display: inline-block; width: 6px; height: 6px; margin-right: 0.4rem;
+  border-radius: 50%; vertical-align: 1px;
+}
+.app-tree-dot[data-status="up"]       { background: var(--green); }
+.app-tree-dot[data-status="degraded"] { background: var(--orange); }
+.app-tree-dot[data-status="down"]     { background: var(--red); }
 .app-tree-row[aria-current="page"] { background: var(--current-line); }
 .app-tree-row[aria-current="page"] .app-tree-val { color: var(--fg); }
 [data-area="me"]    .app-tree-mark, .app-tree-area[data-area="me"]    .app-tree-title, .app-nav-prompt[data-area="me"]    .app-prompt-path { color: var(--green); }
