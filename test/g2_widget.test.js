@@ -1,8 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { buildG2Widget, widgetManifest, widgetLayout, FIELDS, AGENDA_ROWS, LAYOUT } = require('../lib/g2_widget.js');
-const { loadFont, LINE_PX } = require('../lib/g2_font.js');
+const { buildG2Widget, widgetManifest, widgetLayout, FIELDS, AGENDA_ROWS, LAYOUT, LINE_PX } = require('../lib/g2_widget.js');
+const { loadFont } = require('../lib/g2_font.js');
 const layout = require(path.join(__dirname, '..', 'public', 'g2', 'widget', 'layout.json'));
 
 const bytes = (s) => Buffer.byteLength(s, 'utf8');
@@ -38,11 +38,12 @@ test('widget: meetings and a homelab status, nothing else', () => {
   assert.equal(w.title, 'Good morning');
   assert.equal(w.lab.trim(), 'Homelab 4/4');
   assert.equal(w.summary, 'On now till 09:45, 1 more');
-  // past events left out, the ongoing one as "now", tomorrow's first at the end
-  assert.equal(w.times, 'all day\nnow\n14:00\n09:00');
-  assert.equal(w.events, 'Birthday\nStandup\nDesign review with the wh...\nDentist, tomorrow');
-  assert.equal(w.eventsLong.split('\n')[2], 'Design review with the whole team and t...');
-  assert.equal(w.ends, '\nto 09:45\nto 15:00\ntomorrow');
+  // past events left out, the ongoing one as "now"; tomorrow waits until today is done
+  assert.equal(w.times, 'all day\nnow\n14:00');
+  // long titles end at a word
+  assert.equal(w.events, 'Birthday\nStandup\nDesign review with the...');
+  assert.equal(w.eventsLong.split('\n')[2], 'Design review with the whole team and...');
+  assert.equal(w.ends, '\nto 09:45\nto 15:00');
   assert.ok(!/rain|HRV|\dC\b/i.test(Object.values(w).join('\n')), 'no weather or sleep');
   for (const f of ['events', 'eventsLong', 'ends']) assert.equal(w[f].split('\n').length, w.times.split('\n').length, f);
 });
@@ -69,7 +70,9 @@ test('widget: the status ends near the right edge of its box', () => {
 
 test('widget: summary says what is next, or that the day is done', () => {
   const m = mkModules();
-  assert.equal(build(m, { now: at('2026-12-15T07:00:00Z') }).summary, '3 left, next in 1h');
+  // a countdown under an hour, the clock time beyond it
+  assert.equal(build(m, { now: at('2026-12-15T07:30:00Z') }).summary, '3 left, next in 30m');
+  assert.equal(build(m, { now: at('2026-12-15T07:00:00Z') }).summary, '3 left, next at 08:00');
   assert.equal(build(m, { now: at('2026-12-15T16:00:00Z') }).summary, 'No more meetings today');
   m.calendar.events = [];
   assert.equal(build(m).summary, 'No meetings today');
@@ -115,7 +118,7 @@ test('widget: without the font it still works, with rough widths', () => {
   assert.equal(buildG2Widget(mkModules(), { now: NOW, zone: Z }).summary, 'On now till 09:45, 1 more');
 });
 
-test('layout.json is generated from LAYOUT, in whole 27 px lines', () => {
+test('layout.json is generated from LAYOUT, in whole 28 px lines', () => {
   assert.deepEqual(layout, widgetLayout());
   for (const v of Object.values(layout)) for (const c of v.textObject) assert.equal(c.height % LINE_PX, 0, c.containerName);
 });
@@ -157,12 +160,38 @@ test('layout: both views valid and within their canvas', () => {
   }
 });
 
-test('widget: tomorrow keeps the time column and its label survives a long title', () => {
+test('widget: tomorrow shows once today is done, in the time column, label kept', () => {
   const m = mkModules();
   m.calendar.tomorrow = { ...m.calendar.tomorrow, title: 'Annual dentist appointment downtown with parking' };
+  assert.ok(!build(m).ends.includes('tomorrow'), 'not while meetings are left today');
+  const w = build(m, { now: at('2026-12-15T16:00:00Z') });
+  assert.equal(w.times, 'all day\n09:00');
+  assert.equal(w.events, 'Birthday\nAnnual dentist..., tomorrow');
+  assert.ok(font.width(w.events.split('\n')[1]) <= LAYOUT.card.events[2]);
+  assert.equal(w.ends, '\ntomorrow');
+});
+
+test('widget: titles are trimmed so the column stays straight', () => {
+  const m = mkModules();
+  m.calendar.events[1] = ev('  LocalStack |  End Of Year Party ', '09:30', '09:45');
   const w = build(m);
-  const last = w.events.split('\n').pop();
-  assert.ok(last.endsWith('..., tomorrow'), last);
-  assert.ok(font.width(last) <= LAYOUT.card.events[2]);
-  assert.match(w.times.split('\n').pop(), /^\d\d:\d\d$/);
+  assert.equal(w.eventsLong.split('\n')[1], 'LocalStack | End Of Year Party');
+  assert.equal(w.events.split('\n')[1], 'LocalStack | End Of Year...');
+});
+
+test('widget: a single long word is still cut to fit', () => {
+  const m = mkModules();
+  m.calendar.events[1] = ev('Supercalifragilisticexpialidocious-planning-session', '09:30', '09:45');
+  const t = build(m).events.split('\n')[1];
+  assert.ok(t.endsWith('...') && font.width(t) <= LAYOUT.card.events[2], t);
+});
+
+test('widget: the time column fits "all day" with a gap before the titles', () => {
+  for (const v of Object.values(LAYOUT)) {
+    const [tx, , tw] = v.times;
+    const titles = v.events || v.eventsLong;
+    assert.ok(font.width('all day') <= tw, 'all day fits');
+    assert.ok(titles[0] - (tx + font.width('all day')) >= 12, 'gap after all day');
+    assert.ok(titles[0] - (tx + font.width('00:00')) <= 24, 'no wide gap after a time');
+  }
 });
