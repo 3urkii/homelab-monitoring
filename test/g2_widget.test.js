@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { buildG2Widget, widgetManifest, widgetLayout, FIELDS, AGENDA_ROWS, LAYOUT, LINE_PX } = require('../lib/g2_widget.js');
+const { buildG2Widget, widgetManifest, widgetLayout, FIELDS, IMAGE_FIELDS, AGENDA_ROWS, CARD_ROWS, LAYOUT, IMAGES, LINE_PX } = require('../lib/g2_widget.js');
+const { ringSvg } = require('../lib/g2_widget_art.js');
 const { loadFont } = require('../lib/g2_font.js');
 const layout = require(path.join(__dirname, '..', 'public', 'g2', 'widget', 'layout.json'));
 
@@ -28,6 +29,7 @@ function mkModules() {
 // Widths are measured in the glasses' own font.
 let font;
 test.before(async () => { font = await loadFont(); });
+const { png64: png } = require('../lib/g2_widget_art.js');
 const build = (m, opts = {}) => buildG2Widget(m, { now: NOW, zone: Z, font, ...opts });
 
 test('widget: meetings and a homelab status, nothing else', () => {
@@ -41,11 +43,12 @@ test('widget: meetings and a homelab status, nothing else', () => {
   // past events left out, the ongoing one as "now"; tomorrow waits until today is done
   assert.equal(w.times, 'all day\nnow\n14:00');
   // long titles end at a word
-  assert.equal(w.events, 'Birthday\nStandup\nDesign review with the...');
   assert.equal(w.eventsLong.split('\n')[2], 'Design review with the whole team and...');
   assert.equal(w.ends, '\nto 09:45\nto 15:00');
-  assert.ok(!/rain|HRV|\dC\b/i.test(Object.values(w).join('\n')), 'no weather or sleep');
-  for (const f of ['events', 'eventsLong', 'ends']) assert.equal(w[f].split('\n').length, w.times.split('\n').length, f);
+  const text = Object.entries(w).filter(([k]) => !IMAGE_FIELDS.includes(k)).map(([, v]) => v).join('\n');
+  assert.ok(!/rain|HRV|\dC\b/i.test(text), 'no weather or sleep');
+  for (const f of ['eventsLong', 'ends']) assert.equal(w[f].split('\n').length, w.times.split('\n').length, f);
+  assert.equal(w.cardEvents.split('\n').length, w.cardTimes.split('\n').length);
 });
 
 test('widget: every line fits its box in the glasses font', () => {
@@ -63,9 +66,8 @@ test('widget: every line fits its box in the glasses font', () => {
 
 test('widget: the status ends near the right edge of its box', () => {
   const w = build(mkModules());
-  const slack = LAYOUT.card.lab[2] - font.width(w.lab);
+  const slack = LAYOUT.expanded.lab[2] - font.width(w.lab);
   assert.ok(slack >= 0 && slack <= 2 * font.width(' '), `slack ${slack}px`);
-  assert.equal(LAYOUT.card.lab[2], LAYOUT.expanded.lab[2], 'one string, so one box width');
 });
 
 test('widget: summary says what is next, or that the day is done', () => {
@@ -89,10 +91,16 @@ test('widget: a busy day is capped with "+N more"', () => {
   m.calendar.events = Array.from({ length: 8 }, (_, i) => ev(`Call ${i}`, `1${i}:00`, `1${i}:30`));
   const w = build(m);
   assert.equal(w.summary, '8 left, next in 20m');
-  const titles = w.events.split('\n');
+  const titles = w.eventsLong.split('\n');
   assert.equal(titles.length, AGENDA_ROWS);
   assert.equal(titles.at(-1), '+4 more today');
-  for (const f of FIELDS) assert.ok(bytes(w[f]) <= 512, `${f} exceeds the 512-byte refresh budget`);
+  // the card: Call 0 by the ring, Call 1 beside it, then 3 rows and the rest counted
+  assert.equal(w.next, 'Call 0');
+  assert.equal(w.nextAfter, 'then 11:00 Call 1');
+  assert.equal(w.cardEvents, 'Birthday\nCall 2\nCall 3\n+4 more today');
+  assert.equal(w.cardEvents.split('\n').length, CARD_ROWS);
+  for (const f of FIELDS) if (!IMAGE_FIELDS.includes(f)) assert.ok(bytes(w[f]) <= 512, `${f} exceeds the 512-byte refresh budget`);
+  assert.ok(Buffer.byteLength(JSON.stringify(w)) < 256 * 1024, 'response over 256 KB');
 });
 
 test('widget: problems never read as a good day', () => {
@@ -101,17 +109,25 @@ test('widget: problems never read as a good day', () => {
   m.monitoring = { status: 'degraded', up: 3, total: 4, alerts: 2 };
   const w = build(m);
   assert.equal(w.summary, 'work not updating');
+  assert.equal(w.next, 'work not updating');
+  assert.equal(w.ring, build({ calendar: { error: 'x' } }).ring, 'no check mark while a calendar is stale');
+  assert.equal(w.labCount, '3/4');
   assert.equal(w.lab.trim(), 'Homelab 3/4');
   assert.equal(w.title, '2 alerts firing');
   assert.equal(build({ monitoring: { up: 4, total: 4, alerts: 1 } }).title, '1 alert firing');
   assert.equal(build({ monitoring: { error: 'x' } }).lab.trim(), 'Homelab ?');
+  assert.equal(build({ monitoring: { error: 'x' } }).labCount, '?');
+  assert.notEqual(w.labIcon, build({ monitoring: { up: 4, total: 4, alerts: 0 } }).labIcon, 'alerts change the icon');
 });
 
 test('widget: modules that failed or are hidden', () => {
   const w = build({ calendar: { error: 'x' } });
   assert.equal(w.summary, 'Calendar unavailable');
-  assert.equal(w.events, '');
+  assert.equal(w.next, 'Calendar unavailable');
+  assert.equal(w.eventsLong, '');
+  assert.equal(w.cardEvents, '');
   assert.equal(w.lab, '');
+  assert.equal(w.labCount, '');
 });
 
 test('widget: without the font it still works, with rough widths', () => {
@@ -133,11 +149,13 @@ test('manifest: endpoint, interval and bindings for every layout container', () 
   for (const f of FIELDS) {
     assert.equal(m.data.responseMap[f], `$.${f}`);
     assert.deepEqual(m.bindings[f], { from: `data.${f}` });
-    assert.ok(bytes(m.defaultData.response[f]) <= 32, `default ${f} exceeds 32 bytes`);
+    if (!IMAGE_FIELDS.includes(f)) assert.ok(bytes(m.defaultData.response[f]) <= 32, `default ${f} exceeds 32 bytes`);
   }
   for (const view of ['card', 'expanded']) {
-    for (const c of layout[view].textObject) assert.ok(m.bindings[c.containerName], `${view}/${c.containerName} has no binding`);
+    for (const c of [...layout[view].textObject, ...layout[view].imageObject]) assert.ok(m.bindings[c.containerName], `${view}/${c.containerName} has no binding`);
   }
+  // sample images must decode, or Even Hub treats the widget as invalid
+  for (const f of IMAGE_FIELDS) assert.equal(Buffer.from(m.defaultData.response[f], 'base64').subarray(1, 4).toString(), 'PNG', f);
 });
 
 test('layout: both views valid and within their canvas', () => {
@@ -145,6 +163,14 @@ test('layout: both views valid and within their canvas', () => {
     const v = layout[view];
     assert.equal(v.containerTotalNum, v.textObject.length + v.imageObject.length, view);
     assert.ok(v.textObject.length <= 8, view);
+    assert.ok(v.imageObject.length <= 4, view);
+    for (const c of v.imageObject) {
+      assert.ok(c.width >= 20 && c.width <= 100 && c.height >= 20 && c.height <= 100, `${view}/${c.containerName} size`);
+      assert.ok(c.xPosition + c.width <= width && c.yPosition + c.height <= 288, `${view}/${c.containerName} out of bounds`);
+    }
+    const all = [...v.textObject, ...v.imageObject];
+    assert.equal(new Set(all.map((c) => c.containerID)).size, all.length, `${view}: duplicate IDs across text and images`);
+    assert.equal(new Set(all.map((c) => c.containerName)).size, all.length, `${view}: duplicate names across text and images`);
     const ids = new Set(v.textObject.map((c) => c.containerID));
     const names = new Set(v.textObject.map((c) => c.containerName));
     assert.equal(ids.size, v.textObject.length, `${view}: duplicate IDs`);
@@ -166,9 +192,13 @@ test('widget: tomorrow shows once today is done, in the time column, label kept'
   assert.ok(!build(m).ends.includes('tomorrow'), 'not while meetings are left today');
   const w = build(m, { now: at('2026-12-15T16:00:00Z') });
   assert.equal(w.times, 'all day\n09:00');
-  assert.equal(w.events, 'Birthday\nAnnual dentist..., tomorrow');
-  assert.ok(font.width(w.events.split('\n')[1]) <= LAYOUT.card.events[2]);
+  assert.equal(w.eventsLong, 'Birthday\nAnnual dentist appointment downtown...');
   assert.equal(w.ends, '\ntomorrow');
+  // the card says the day is done, with tomorrow's first beside the check
+  assert.equal(w.next, 'Done for today');
+  assert.equal(w.nextTime, 'next tomorrow');
+  assert.ok(w.nextAfter.startsWith('09:00 Annual'), w.nextAfter);
+  assert.equal(w.cardEvents, 'Birthday');
 });
 
 test('widget: titles are trimmed so the column stays straight', () => {
@@ -176,22 +206,49 @@ test('widget: titles are trimmed so the column stays straight', () => {
   m.calendar.events[1] = ev('  LocalStack |  End Of Year Party ', '09:30', '09:45');
   const w = build(m);
   assert.equal(w.eventsLong.split('\n')[1], 'LocalStack | End Of Year Party');
-  assert.equal(w.events.split('\n')[1], 'LocalStack | End Of Year...');
+  assert.equal(w.next, 'LocalStack | End Of...');
 });
 
 test('widget: a single long word is still cut to fit', () => {
   const m = mkModules();
   m.calendar.events[1] = ev('Supercalifragilisticexpialidocious-planning-session', '09:30', '09:45');
-  const t = build(m).events.split('\n')[1];
-  assert.ok(t.endsWith('...') && font.width(t) <= LAYOUT.card.events[2], t);
+  const t = build(m).next;
+  assert.ok(t.endsWith('...') && font.width(t) <= LAYOUT.card.next[2], t);
 });
 
 test('widget: the time column fits "all day" with a gap before the titles', () => {
-  for (const v of Object.values(LAYOUT)) {
-    const [tx, , tw] = v.times;
-    const titles = v.events || v.eventsLong;
+  for (const [times, titles] of [[LAYOUT.card.cardTimes, LAYOUT.card.cardEvents], [LAYOUT.expanded.times, LAYOUT.expanded.eventsLong]]) {
+    const [tx, , tw] = times;
     assert.ok(font.width('all day') <= tw, 'all day fits');
     assert.ok(titles[0] - (tx + font.width('all day')) >= 12, 'gap after all day');
     assert.ok(titles[0] - (tx + font.width('00:00')) <= 24, 'no wide gap after a time');
+  }
+});
+
+test('widget card: the ring and three lines follow the next meeting', () => {
+  const m = mkModules();
+  // in Standup (09:30 to 09:45) at 09:40
+  let w = build(m);
+  assert.deepEqual([w.next, w.nextTime, w.nextAfter], ['Standup', 'till 09:45', 'then 14:00 Design...']);
+  assert.equal(w.ring, png(ringSvg({ kind: 'meeting', frac: 10 / 15, label: '5m' })));
+  assert.equal(w.cardTimes, 'all day', 'Design review is named beside the ring, not repeated');
+  // 23 minutes before Design review: the countdown, and it is the last one
+  w = build(m, { now: at('2026-12-15T13:37:00Z') });
+  assert.deepEqual([w.next, w.nextTime, w.nextAfter], ['Design review with the...', '14:00 to 15:00', 'last one today']);
+  assert.equal(w.ring, png(ringSvg({ kind: 'countdown', frac: 23 / 60, label: '23m' })));
+  // over an hour off: the start time in a dim ring
+  w = build(m, { now: at('2026-12-15T10:00:00Z') });
+  assert.equal(w.ring, png(ringSvg({ kind: 'later', label: '14:00' })));
+  // a long meeting shows hours left
+  m.calendar.events = [ev('Offsite', '09:00', '11:00')];
+  assert.equal(build(m).ring, png(ringSvg({ kind: 'meeting', frac: 40 / 120, label: '1h20' })));
+});
+
+test('widget card: every image is a PNG of its container size', () => {
+  const w = build(mkModules());
+  for (const [name, [, , width, height]] of Object.entries(IMAGES.card)) {
+    const b = Buffer.from(w[name], 'base64');
+    assert.equal(b.subarray(1, 4).toString(), 'PNG', name);
+    assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [width, height], name);
   }
 });
