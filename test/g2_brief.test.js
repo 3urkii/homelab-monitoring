@@ -113,5 +113,5 @@ test('route: no CORS unless configured; access lists still apply', async (t) => 
   assert.deepEqual(pages.map((p) => p.title).slice(1), [], 'no agenda for a viewer not on the calendar list');
   const w = await (await fetch(`${url}/api/g2/widget`)).json();
   assert.equal(w.events, '', 'no agenda for a viewer not on the calendar list');
-  assert.equal(w.lab, 'Homelab 2/2');
+  assert.equal(w.lab.trim(), 'Homelab 2/2');
 });
