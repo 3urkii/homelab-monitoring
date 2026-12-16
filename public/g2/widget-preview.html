@@ -18,7 +18,7 @@
     try {
       const [layout, data] = await Promise.all([
         fetch('./widget/layout.json', { cache: 'no-store' }).then((r) => r.json()),
-        fetch('/api/g2/widget', { cache: 'no-store' }).then((r) => r.json()),
+        fetch(q.get('data') || '/api/g2/widget', { cache: 'no-store' }).then((r) => r.json()),
       ]);
       // ?alerts=N: draw the title the server sends while N alerts are firing
       if (q.get('alerts')) data.title = `${q.get('alerts')} alert${q.get('alerts') === '1' ? '' : 's'} firing`;
