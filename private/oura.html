@@ -271,6 +271,11 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
     signals: 'staging: open_health signal estimate (rough)',
   };
 
+  const CONTRIB_LABEL = {
+    total_sleep: 'total', efficiency: 'efficiency', restfulness: 'restfulness≈', rem_sleep: 'rem',
+    deep_sleep: 'deep', latency: 'latency', timing: 'timing',
+  };
+
   const state = { nights: [], activity: [], idx: -1, dayIdx: -1, days: 30, view: 'sleep', generatedAt: null, charts: {} };
 
   function cssVar(name) {
@@ -337,7 +342,7 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
       card('spo2', fmt(n.spo2, 0) + '<small>%</small>', 'average'),
       card('skin temp', fmt(n.skinTemp, 1) + '<small>°C</small>', 'nightly'),
       card('deep · rem', fmtH(n.deepMin) + '', 'rem ' + fmtH(n.remMin)),
-      card('norms score', fmt(n.normsScore, 0), 'published norms, not Oura'),
+      card('sleep score', fmt(n.sleepScore, 0), 'Oura-fit estimate'),
     ].join('');
   }
 
@@ -558,7 +563,12 @@ footer .prompt { color: var(--green); margin-right: 0.5ch; }
           ' · ibi missing ' + fmt(d.stagerQuality.ibiMissingPct, 1, '%') +
           ' · motion missing ' + fmt(d.stagerQuality.motionMissingPct, 1, '%'));
       }
-      notes.push('norms score: open_health, from published sleep norms (NSF, Boulos 2019); not Oura\'s sleep score');
+      if (d.sleepScoreContributors.length) {
+        notes.push('sleep score parts: ' + d.sleepScoreContributors
+          .map((c) => (CONTRIB_LABEL[c.key] || c.key) + ' ' + c.score).join(' · '));
+      }
+      notes.push('sleep score: Oura\'s formula fit to the Oura export (about ±1 on Oura\'s staging); ' +
+        'computed on the staging above, so only as close as that staging; restfulness is approximate');
       $('notes').innerHTML = notes.map(esc).join('<br>');
       $('notes').hidden = false;
     } catch (err) {
