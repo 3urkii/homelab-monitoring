@@ -41,6 +41,14 @@ test('oura: last night with hrv delta', () => {
   assert.equal(b.night.ymd, '2026-12-15');
   assert.equal(b.night.hrv, 48);
   assert.equal(b.hrvDelta, 6);
+  assert.equal(b.night.sleepScore, null);
+  assert.equal(b.night.readiness, null);
+});
+
+test('oura: sleep score and readiness pass through', () => {
+  const b = M.oura.ouraBrief([night('2026-12-15', 45, { sleepScore: 82, readiness: 77 })], '2026-12-15');
+  assert.equal(b.night.sleepScore, 82);
+  assert.equal(b.night.readiness, 77);
 });
 
 test('oura: stale night', () => {

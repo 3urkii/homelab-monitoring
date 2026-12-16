@@ -76,7 +76,9 @@
     const n = o.night;
     if (!n) return `<a class="brief-card card-edge brief-sleep" href="/oura"><span class="brief-cap card-label">last night</span><span class="dim">No nights synced yet</span></a>`;
     if (!o.fresh) return `<a class="brief-card card-edge brief-sleep" href="/oura"><span class="brief-cap card-label">last night</span><span class="dim">Last synced night: ${esc(n.ymd)}</span></a>`;
+    const hasScores = n.sleepScore != null || n.readiness != null;
     const parts = [];
+    if (hasScores && n.asleepMin != null) parts.push(`${esc(span(n.asleepMin))} asleep`);
     if (n.startUnix && n.endUnix) parts.push(`${hm(n.startUnix * 1000)} to ${hm(n.endUnix * 1000)}`);
     if (n.efficiency != null) parts.push(`${Math.round(n.efficiency)}% efficient`);
     if (n.hrv != null) {
@@ -85,9 +87,14 @@
       parts.push(`HRV ${Math.round(n.hrv)}${delta}`);
     }
     if (n.rhr != null) parts.push(`RHR ${Math.round(n.rhr)}`);
-    return `<a class="brief-card card-edge brief-sleep" href="/oura">
+    // Sleep Score and Readiness (Oura-fit estimates) lead when we have them; else the duration.
+    const score = (v, label) => `<span class="sleep-score"><span class="brief-big glow-text">${v == null ? '—' : esc(v)}</span><span class="score-label">${label}</span></span>`;
+    const big = hasScores
+      ? score(n.sleepScore, 'sleep') + score(n.readiness, 'readiness')
+      : `<span class="brief-big glow-text">${n.asleepMin == null ? '—' : esc(span(n.asleepMin))}</span>`;
+    return `<a class="brief-card card-edge brief-sleep${hasScores ? ' has-scores' : ''}" href="/oura">
       <span class="brief-cap card-label">last night</span>
-      <span class="brief-big glow-text">${n.asleepMin == null ? '—' : esc(span(n.asleepMin))}</span>
+      ${big}
       <span class="sleep-meta">${parts.join(' · ')}</span>
     </a>`;
   }
