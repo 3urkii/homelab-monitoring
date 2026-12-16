@@ -841,7 +841,7 @@ const devModules = [
     }))),
   }),
 ];
-mountShell(app, devModules, { g2: { briefCorsOrigin: '*' } }); // mock data: open CORS for .ehpk testing
+mountShell(app, devModules, { g2: { briefCorsOrigin: '*' }, ownerName: 'burkii' }); // mock data: open CORS for .ehpk testing
 
 app.use(express.static(path.join(__dirname, 'public')));
 

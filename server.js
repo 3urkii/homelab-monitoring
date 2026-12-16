@@ -316,7 +316,7 @@ function main() {
     app, config, rootDir: __dirname, dataDir,
     storage, poller, alertManager, vmStore, haClient, haBroker, tvBroker, RANGE_PRESETS,
   });
-  mountShell(app, modules, { g2: config.g2 || {} });
+  mountShell(app, modules, { g2: config.g2 || {}, ownerName: config.ownerName });
 
   app.use(express.static(path.join(__dirname, 'public')));
 

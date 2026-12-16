@@ -1,5 +1,7 @@
 # Design refresh: calm areas, sidebar, command bar
 
+The calm style's look (Inter, hidden terminal marks, no glow) is replaced by `2026-12-15-calm-character-design.md`; navigation, ⌘K and glances below still hold.
+
 Follows `2026-12-15-today-and-modules-design.md`, which left the visual refresh for later. Mockup: the "burkii.home calm style options" design canvas (three phone styles, then the chosen flat style on desktop, the ⌘K bar and the lab).
 
 ## Decisions

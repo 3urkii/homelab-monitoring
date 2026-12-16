@@ -59,7 +59,7 @@
         ${a.items.map((i) => `<a class="app-nav-link app-nav-sub" href="${esc(i.href)}"${extAttr(i)}${currentAttr(i.href)}>${esc(i.title)}${extMark(i)}</a>`).join('')}
       </div>`).join('');
     return `
-      <a class="app-nav-brand" href="/"><span class="app-nav-mark" aria-hidden="true"></span>burkii.home</a>
+      <a class="app-nav-brand" href="/" aria-label="burkii.home"><span aria-hidden="true"><span class="bracket">[</span><span class="domain">burkii</span><span class="tld">.home</span><span class="bracket">]</span><span class="brand-cursor"></span></span></a>
       <button class="app-nav-search" type="button" data-cmdk-open>
         ${icon('search', 15)}<span>Search</span><kbd>${isMac ? '⌘' : 'Ctrl '}K</kbd>
       </button>

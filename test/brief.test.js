@@ -106,7 +106,7 @@ test('weather: no hourly block', () => {
 
 // Page text (public/brief-text.js, shared by the browser and these tests). Times in UTC here.
 process.env.TZ = 'UTC';
-const { summarySentence, weatherNote } = require('../public/brief-text.js');
+const { summarySentence, weatherNote, highlightCount } = require('../public/brief-text.js');
 const day = (title, s, e) => ({ title, start: at(s), end: at(e) });
 const morning = at('2026-12-15T08:00:00Z');
 
@@ -122,6 +122,21 @@ test('summary: a calendar that is not updating never reads as a free day', () =>
   const events = [day('Standup', '2026-12-15T09:30:00Z', '2026-12-15T09:45:00Z')];
   assert.equal(summarySentence({ events, failed: ['work'] }, morning), "Good morning. 1 meeting, first at 09:30. Some calendars aren't updating.");
   assert.equal(summarySentence({ events, failed: ['work'] }, at('2026-12-15T16:00:00Z')), "Good afternoon. Some calendars aren't updating.");
+});
+
+test('summary: owner name in the greeting', () => {
+  const events = [day('Standup', '2026-12-15T09:30:00Z', '2026-12-15T09:45:00Z')];
+  assert.equal(summarySentence({ events, failed: [] }, morning, undefined, 'burkii'), 'Good morning, burkii. 1 meeting, first at 09:30.');
+  assert.equal(summarySentence(null, morning, undefined, 'burkii'), 'Good morning, burkii.');
+  assert.equal(summarySentence({ events: [], failed: [] }, morning, undefined, ''), 'Good morning. Clear day.');
+});
+
+test('highlight: the meeting count is wrapped, text is escaped first', () => {
+  assert.equal(highlightCount('Good evening, burkii. 2 meetings left, next at 21:45.'),
+    'Good evening, burkii. <span class="hl">2 meetings</span> left, next at 21:45.');
+  assert.equal(highlightCount('Good morning. 1 meeting, first at 09:30.'), 'Good morning. <span class="hl">1 meeting</span>, first at 09:30.');
+  assert.equal(highlightCount('Good evening, <b>. Clear day.'), 'Good evening, &lt;b&gt;. Clear day.');
+  assert.equal(highlightCount(`Good evening, "O'Neil" & co.`), 'Good evening, &quot;O&#39;Neil&quot; &amp; co.');
 });
 
 test('weather note: a stale forecast says so', () => {

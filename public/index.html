@@ -32,13 +32,19 @@ main {
   display: flex; flex-direction: column; gap: 1.5rem;
 }
 
-/* Today is a calm page: flat cards, one big number each, details on the page behind it. */
+/* Today: a prompt line, a Rajdhani headline, then cards with an accent edge and a "> label".
+   One big number each; details on the page behind it. */
 .hero { display: flex; flex-direction: column; gap: 0.3rem; }
-.today-date {
-  font-size: 0.75rem; font-weight: 500; color: var(--comment);
-  text-transform: uppercase; letter-spacing: 0.06em;
+.today-date { font-size: 0.75rem; color: var(--comment); overflow-wrap: anywhere; }
+.prompt { color: var(--green); margin-right: 0.6ch; }
+.today-title {
+  font-family: var(--font-display); font-size: 1.95rem; font-weight: 700;
+  line-height: 1.15; letter-spacing: 0.01em; color: var(--fg);
 }
-.today-title { font-size: 1.75rem; font-weight: 600; letter-spacing: -0.02em; color: var(--fg); }
+.today-title .hl {
+  color: var(--purple);
+  text-shadow: 0 0 18px color-mix(in srgb, var(--purple) calc(var(--glow-strength) * 100%), transparent);
+}
 
 #today { display: flex; flex-direction: column; gap: var(--calm-gap, 1.75rem); }
 .area { display: flex; flex-direction: column; gap: 0.6rem; }
@@ -46,7 +52,11 @@ main {
   display: flex; align-items: center; gap: 0.5rem;
   font-size: 0.82rem; font-weight: 500; color: var(--comment);
 }
-.section-title .label::first-letter { text-transform: uppercase; }
+.section-title .accent { margin-right: 0.1ch; }
+.section-title[data-area="me"]    .accent { color: var(--green); }
+.section-title[data-area="home"]  .accent { color: var(--pink); }
+.section-title[data-area="learn"] .accent { color: var(--orange); }
+.section-title[data-area="lab"]   .accent { color: var(--cyan); }
 .section-title .attention { color: var(--red); font-weight: 600; }
 
 .tile-grid {
@@ -70,6 +80,7 @@ main {
 .tile[data-area="home"]  { --accent: var(--pink); }
 .tile[data-area="learn"] { --accent: var(--orange); }
 .tile[data-area="lab"]   { --accent: var(--cyan); }
+.tile[data-status="idle"] { --accent: var(--comment); }
 @media (hover: hover) and (pointer: fine) {
   .tile:hover { border-color: var(--comment); }
   .tile:hover .tile-arrow { opacity: 1; transform: translateX(2px); }
@@ -91,7 +102,7 @@ main {
   font-size: 2rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1;
   color: var(--fg);
 }
-.tile[data-status="active"] .tile-hero-value { color: var(--accent); }
+.tile-hero-value { font-family: var(--font-display); font-weight: 700; color: var(--accent); }
 .tile-hero-label { font-size: 0.85rem; font-weight: 500; letter-spacing: 0; color: var(--comment); }
 .tile-headline { font-size: 1.15rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; color: var(--fg); }
 .tile-headline strong { font-weight: 600; }
@@ -140,8 +151,13 @@ main {
 .brief-card:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 .brief-card .dim { color: var(--comment); }
 .brief-card .alert { color: var(--red); font-weight: 500; }
-.brief-cap { font-size: 0.78rem; color: var(--comment); }
-.brief-big { font-size: 2.1rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; color: var(--fg); }
+.brief-weather { --accent: var(--cyan); }
+.brief-sleep   { --accent: var(--green); }
+.brief-agenda  { --accent: var(--purple); }
+.brief-big {
+  font-family: var(--font-display); font-size: 2.3rem; font-weight: 700;
+  line-height: 1; color: var(--accent); white-space: nowrap;
+}
 .wx-row { display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; }
 .wx-icon { width: 2rem; height: 2rem; color: var(--comment); flex-shrink: 0; }
 .wx-icon svg { width: 100%; height: 100%; }
@@ -154,7 +170,8 @@ main {
 .wx-bars i.wet { background: var(--purple); }
 .wx-hours { display: grid; gap: 3px; font-size: 0.68rem; color: var(--comment); font-family: var(--font-mono); }
 .brief-sleep { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 0.4rem 1rem; }
-.brief-sleep .brief-big { font-size: 1.75rem; }
+.brief-sleep .brief-big { font-size: 2rem; }
+.brief-sleep .card-label { flex-basis: 100%; }
 .sleep-meta { font-size: 0.85rem; color: var(--comment); }
 .sleep-meta .up { color: var(--green); }
 .sleep-meta .down { color: var(--orange); }
@@ -163,7 +180,7 @@ main {
   display: grid; grid-template-columns: 4.2rem 1fr auto; gap: 0.75rem; align-items: baseline;
   padding: 0.6rem 0; border-top: 1px solid var(--current-line); font-size: 0.92rem;
 }
-.ev:first-child { border-top: 0; }
+.ev:first-of-type { border-top: 0; }
 .ev-t { font-family: var(--font-mono); font-size: 0.8rem; color: var(--comment); }
 .ev-title { min-width: 0; overflow-wrap: anywhere; }
 .ev.past .ev-title, .ev.past .ev-t { color: var(--comment); }
@@ -196,7 +213,6 @@ main {
 .today-empty { font-size: 0.85rem; color: var(--comment); }
 
 footer { padding: 1rem 2rem 1.5rem; text-align: center; font-size: 0.75rem; color: var(--comment); }
-.clock .prompt { display: none; }
 
 @media (min-width: 1000px) { main { padding: 2.5rem 3rem 1.5rem; } }
 
@@ -294,7 +310,7 @@ footer { padding: 1rem 2rem 1.5rem; text-align: center; font-size: 0.75rem; colo
 </div>
 <main>
   <section class="hero">
-    <p class="today-date" id="todayDate">today</p>
+    <p class="today-date"><span class="prompt">$</span><span id="todayDate">today</span></p>
     <h1 class="today-title" id="briefSummary">Loading your day…</h1>
   </section>
   <div id="briefCards" class="brief-cards" aria-live="polite"></div>
@@ -339,7 +355,7 @@ footer { padding: 1rem 2rem 1.5rem; text-align: center; font-size: 0.75rem; colo
     <div class="tv-shortcut-grid" data-tv-shortcuts></div>
   </div>
 </dialog>
-<footer>burkii.home · home, health and homelab</footer>
+<footer><span class="prompt">$</span>burkii.home · home, health and homelab</footer>
 <script src="/today.js"></script>
 </body>
 </html>

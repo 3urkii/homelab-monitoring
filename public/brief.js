@@ -26,7 +26,12 @@
     if (!h) return `${m} min`;
     return m ? `${h}h ${String(m).padStart(2, '0')}m` : `${h}h`;
   }
-  const { greeting, summarySentence, weatherNote } = window.BriefText;
+  const { greeting, summarySentence, weatherNote, highlightCount } = window.BriefText;
+  // "today --tue 15 dec · 21:24", the prompt line above the headline.
+  function dateLine(now) {
+    const d = new Date(now).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+    return `today --${d.replace(',', '').toLowerCase()} · ${hm(now)}`;
+  }
 
   function until(ms) {
     const min = Math.max(1, Math.round(ms / 60_000));
@@ -34,11 +39,11 @@
   }
 
   const unavailable = (cls, label) =>
-    `<div class="brief-card ${cls}"><span class="brief-cap">${esc(label)}</span><span class="dim">unavailable</span></div>`;
+    `<div class="brief-card card-edge ${cls}"><span class="brief-cap card-label">${esc(label)}</span><span class="dim">unavailable</span></div>`;
 
   function weatherHtml(w) {
     if (!w) return '';
-    if (w.error) return unavailable('brief-weather', 'Weather');
+    if (w.error) return unavailable('brief-weather', 'weather');
     const icon = typeof window.weatherIcon === 'function' ? window.weatherIcon(w.code, w.isDay).svg : '';
     const deg = (v) => (v == null ? '--°' : `${v}°`);
     const rain = w.rain
@@ -49,10 +54,11 @@
     const labels = (w.hours || []).map((x, i) =>
       `<span>${i % 3 === 0 ? String(x.h).padStart(2, '0') : ''}</span>`).join('');
     const cols = `style="grid-template-columns:repeat(${(w.hours || []).length || 1},1fr)"`;
-    return `<a class="brief-card brief-weather" href="#" data-action="weather">
+    return `<a class="brief-card card-edge brief-weather" href="#" data-action="weather">
+      <span class="brief-cap card-label">weather</span>
       <div class="wx-row">
         <span class="wx-icon" aria-hidden="true">${icon}</span>
-        <span class="brief-big">${esc(deg(w.temp))}</span>
+        <span class="brief-big glow-text">${esc(deg(w.temp))}</span>
         <div class="wx-meta">
           <div>${esc(w.label ? w.label[0].toUpperCase() + w.label.slice(1) : '')} <span class="dim">· feels ${esc(deg(w.feels))}</span></div>
           <div class="dim">High ${esc(deg(w.hi))} · low ${esc(deg(w.lo))}</div>
@@ -66,10 +72,10 @@
 
   function sleepHtml(o) {
     if (!o) return '';
-    if (o.error) return unavailable('brief-sleep', 'Last night');
+    if (o.error) return unavailable('brief-sleep', 'last night');
     const n = o.night;
-    if (!n) return `<a class="brief-card brief-sleep" href="/oura"><span class="brief-cap">Last night</span><span class="dim">No nights synced yet</span></a>`;
-    if (!o.fresh) return `<a class="brief-card brief-sleep" href="/oura"><span class="brief-cap">Last night</span><span class="dim">Last synced night: ${esc(n.ymd)}</span></a>`;
+    if (!n) return `<a class="brief-card card-edge brief-sleep" href="/oura"><span class="brief-cap card-label">last night</span><span class="dim">No nights synced yet</span></a>`;
+    if (!o.fresh) return `<a class="brief-card card-edge brief-sleep" href="/oura"><span class="brief-cap card-label">last night</span><span class="dim">Last synced night: ${esc(n.ymd)}</span></a>`;
     const parts = [];
     if (n.startUnix && n.endUnix) parts.push(`${hm(n.startUnix * 1000)} to ${hm(n.endUnix * 1000)}`);
     if (n.efficiency != null) parts.push(`${Math.round(n.efficiency)}% efficient`);
@@ -79,16 +85,16 @@
       parts.push(`HRV ${Math.round(n.hrv)}${delta}`);
     }
     if (n.rhr != null) parts.push(`RHR ${Math.round(n.rhr)}`);
-    return `<a class="brief-card brief-sleep" href="/oura">
-      <span class="brief-cap">Last night</span>
-      <span class="brief-big">${n.asleepMin == null ? '—' : esc(span(n.asleepMin))}</span>
+    return `<a class="brief-card card-edge brief-sleep" href="/oura">
+      <span class="brief-cap card-label">last night</span>
+      <span class="brief-big glow-text">${n.asleepMin == null ? '—' : esc(span(n.asleepMin))}</span>
       <span class="sleep-meta">${parts.join(' · ')}</span>
     </a>`;
   }
 
   function agendaHtml(c, now) {
     if (!c) return '';
-    if (c.error) return unavailable('brief-agenda', 'Today');
+    if (c.error) return unavailable('brief-agenda', 'agenda');
     const rows = [];
     for (const e of c.allDay || []) rows.push(`<div class="ev"><span class="ev-t">all day</span><span class="ev-title">${esc(e.title)}</span><span></span></div>`);
     const events = c.events || [];
@@ -110,16 +116,16 @@
       rows.push(`<div class="ev tomorrow"><span class="ev-t">tomorrow</span><span class="dim">${t.allDay ? '' : `${hm(t.start)} `}${esc(t.title)}</span><span></span></div>`);
     }
     if (c.failed?.length) rows.push(`<div class="ev"><span class="ev-t"></span><span class="alert">${esc(c.failed.join(', '))} not updating</span><span></span></div>`);
-    return `<a class="brief-card brief-agenda" href="/calendar">${rows.join('')}</a>`;
+    return `<a class="brief-card card-edge brief-agenda" href="/calendar"><span class="brief-cap card-label">agenda</span>${rows.join('')}</a>`;
   }
 
   let last = null;
   function render() {
     const now = Date.now();
-    dateEl.textContent = new Date(now).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+    dateEl.textContent = dateLine(now);
     if (!last) return;
     const m = last.modules || {};
-    summaryEl.textContent = summarySentence(m.calendar, now);
+    summaryEl.innerHTML = highlightCount(summarySentence(m.calendar, now, undefined, last.owner));
     cardsEl.innerHTML = weatherHtml(m.weather) + sleepHtml(m.oura) + agendaHtml(m.calendar, now);
   }
 
@@ -131,7 +137,7 @@
       render();
     } catch (err) {
       if (!last) {
-        dateEl.textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+        dateEl.textContent = dateLine(Date.now());
         summaryEl.textContent = greeting(new Date());
         cardsEl.innerHTML = `<div class="today-error">Couldn't reach the dashboard server: ${esc(err.message)}</div>`;
       } else {

@@ -27,8 +27,9 @@
     return `${plural(left.length, 'meeting')} left, next at ${hm(next.start, zone)}.`;
   }
 
-  function summarySentence(cal, now, zone) {
-    const g = greeting(now, zone);
+  // name: the owner's name for the greeting ("Good evening, burkii."); none → plain greeting.
+  function summarySentence(cal, now, zone, name) {
+    const g = name ? `${greeting(now, zone)}, ${name}` : greeting(now, zone);
     if (!cal || cal.error) return `${g}.`;
     const events = cal.events || [];
     if (!cal.failed?.length) return `${g}. ${daySentence(events, now, zone)}`;
@@ -39,5 +40,9 @@
 
   const weatherNote = (w) => (w?.stale ? 'cached forecast, not updating' : '');
 
-  return { greeting, summarySentence, weatherNote, hm };
+  // The summary as HTML for the page: escaped, with the first "N meeting(s)" in <span class="hl">.
+  const escHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const highlightCount = (text) => escHtml(text).replace(/\d+ meetings?/, (m) => `<span class="hl">${m}</span>`);
+
+  return { greeting, summarySentence, weatherNote, highlightCount, hm };
 }));
