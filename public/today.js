@@ -42,7 +42,7 @@
   function cardInner(c) {
     const lines = c.lines || [];
     const top = c.hero
-      ? `<div class="tile-hero"><span class="tile-hero-value">${esc(c.hero.value)}</span>${c.hero.label ? `<span class="tile-hero-label">${esc(c.hero.label)}</span>` : ''}</div>`
+      ? `<div class="tile-hero"><span class="tile-hero-value glow-text">${esc(c.hero.value)}</span>${c.hero.label ? `<span class="tile-hero-label">${esc(c.hero.label)}</span>` : ''}</div>`
       : lines.length ? `<div class="tile-headline">${line(lines[0])}</div>` : '';
     const rest = lines.slice(1);
     const subs = rest.filter((l, i) => i === 0 || hasAlert(l));
@@ -59,7 +59,7 @@
   function cardHtml(c) {
     const href = c.href || '#';
     const attrs = [
-      `class="tile"`,
+      `class="tile card-edge"`,
       `href="${esc(href)}"`,
       `data-id="${esc(c.id)}"`,
       `data-area="${esc(c.area)}"`,
@@ -116,7 +116,7 @@
     const isLab = area.id === 'lab';
     const attention = isLab && needsAttention(area.cards);
     const folded = isLab && !attention && !labOpenPref();
-    let title = `<h2 class="section-title" data-area="${esc(area.id)}"><span class="label">${esc(area.label)}</span>`;
+    let title = `<h2 class="section-title" data-area="${esc(area.id)}"><span class="accent">&gt;</span><span class="label">${esc(area.label)}</span>`;
     if (attention) title += `<span class="attention">· needs attention</span>`;
     if (isLab && !attention && !folded) title += `<button class="lab-hide" type="button" data-lab-toggle>Fold</button>`;
     title += `</h2>`;

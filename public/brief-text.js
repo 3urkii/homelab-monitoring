@@ -40,5 +40,9 @@
 
   const weatherNote = (w) => (w?.stale ? 'cached forecast, not updating' : '');
 
-  return { greeting, summarySentence, weatherNote, hm };
+  // The summary as HTML for the page: escaped, with the first "N meeting(s)" in <span class="hl">.
+  const escHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const highlightCount = (text) => escHtml(text).replace(/\d+ meetings?/, (m) => `<span class="hl">${m}</span>`);
+
+  return { greeting, summarySentence, weatherNote, highlightCount, hm };
 }));
