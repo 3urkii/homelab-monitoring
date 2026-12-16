@@ -81,44 +81,29 @@
 
   function tabbarHtml(nav) {
     const today = `<a class="app-tab" href="/"${currentAttr('/')}>${icon('today')}<span>Today</span></a>`;
+    const at = NT.locate(nav, location.pathname);
     const tabs = (nav?.areas || []).map((a) => {
-      const here = a.items.some((i) => isCurrent(i.href));
-      const cur = here ? ' aria-current="page"' : '';
-      if (a.items.length === 1) {
-        const i = a.items[0];
-        return `<a class="app-tab" data-area="${esc(a.id)}" href="${esc(i.href)}"${extAttr(i)}${cur}>${icon(a.id)}<span>${esc(cap(a.label))}</span></a>`;
-      }
-      return `<button class="app-tab" type="button" data-area="${esc(a.id)}" data-area-sheet="${esc(a.id)}" aria-haspopup="dialog"${cur}>${icon(a.id)}<span>${esc(cap(a.label))}</span></button>`;
+      const href = NT.tabHref(a);
+      if (!href) return '';
+      const cur = at?.area.id === a.id ? ' aria-current="page"' : '';
+      return `<a class="app-tab" data-area="${esc(a.id)}" href="${esc(href)}"${cur}>${icon(a.id)}<span>${esc(cap(a.label))}</span></a>`;
     }).join('');
     return today + tabs;
   }
 
-  function openAreaSheet(nav, areaId, opener) {
-    const area = (nav?.areas || []).find((a) => a.id === areaId);
-    if (!area) return;
-    let sheet = document.getElementById('areaSheet');
-    if (!sheet) {
-      sheet = document.createElement('dialog');
-      sheet.id = 'areaSheet';
-      sheet.className = 'app-sheet';
-      document.body.appendChild(sheet);
-      sheet.addEventListener('click', (e) => {
-        if (e.target === sheet || e.target.closest('a, [data-sheet-close]')) sheet.close();
-      });
-      sheet.addEventListener('close', () => sheet._opener?.focus?.());
-    }
-    sheet._opener = opener;
-    sheet.setAttribute('aria-label', area.label);
-    sheet.innerHTML = `
-      <div class="app-sheet-head" data-area="${esc(area.id)}">
-        <span class="app-nav-label"><span class="app-dot" aria-hidden="true"></span>${esc(area.label)}</span>
-        <button class="app-sheet-close" type="button" data-sheet-close aria-label="close">×</button>
-      </div>
-      <div class="app-sheet-list">
-        ${area.items.map((i) => `<a class="app-sheet-link" href="${esc(i.href)}"${extAttr(i)}${currentAttr(i.href)}>${esc(i.title)}${extMark(i)}</a>`).join('')}
-      </div>`;
-    if (typeof sheet.showModal === 'function') sheet.showModal();
-    else sheet.setAttribute('open', '');
+  /* ---------------- Sibling strip (narrow windows) ---------------- */
+
+  // The current area's pages as a row of tabs under the header; empty when the area has one page.
+  function stripHtml(nav) {
+    const sib = NT.siblings(nav, location.pathname);
+    if (!sib) return '';
+    const seen = new Set();
+    return sib.items.map((i) => {
+      const cur = isCurrent(i.href);
+      const first = !seen.has(i.id);
+      seen.add(i.id);
+      return `<a class="app-strip-tab" href="${esc(i.href)}"${extAttr(i)}${cur ? ' aria-current="page"' : ''}>${cur ? '<span class="app-tree-mark" aria-hidden="true">▸ </span>' : ''}<span>${esc(i.title)}</span>${extMark(i)}${first ? valueSlot(i.id) : ''}</a>`;
+    }).join('');
   }
 
   /* ---------------- Command bar ---------------- */
@@ -366,19 +351,28 @@
     tabs.className = 'app-tabbar';
     tabs.setAttribute('aria-label', 'areas');
 
+    const strip = document.createElement('nav');
+    strip.id = 'appStrip';
+    strip.className = 'app-strip';
+
     function draw() {
       side.innerHTML = sidebarHtml(nav);
       tabs.innerHTML = tabbarHtml(nav);
+      const html = stripHtml(nav);
+      const at = NT.locate(nav, location.pathname);
+      strip.innerHTML = html;
+      strip.hidden = !html;
+      if (at) {
+        strip.dataset.area = at.area.id;
+        strip.setAttribute('aria-label', `${at.area.label} pages`);
+      }
     }
     draw();
     document.body.prepend(side);
     document.body.appendChild(tabs);
+    const header = document.querySelector('.page-header');
+    if (header) header.after(strip); else document.body.prepend(strip);
     document.documentElement.classList.add('has-shell');
-
-    tabs.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-area-sheet]');
-      if (btn) openAreaSheet(nav, btn.dataset.areaSheet, btn);
-    });
 
     // Search chip in the header, for windows without the sidebar.
     const chrome = document.querySelector('.page-header .header-chrome');
