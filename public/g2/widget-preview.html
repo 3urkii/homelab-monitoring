@@ -11,7 +11,7 @@
        ?view=card (default) or ?view=expanded. A dev tool; the widget itself never loads this. -->
   <p id="status">loading...</p>
   <script type="module">
-    import { waitForEvenAppBridge, CreateStartUpPageContainer, RebuildPageContainer, TextContainerProperty } from './even_hub_sdk.js';
+    import { waitForEvenAppBridge, CreateStartUpPageContainer, RebuildPageContainer, TextContainerProperty, ImageContainerProperty, ImageRawDataUpdate } from './even_hub_sdk.js';
     const status = document.getElementById('status');
     const q = new URLSearchParams(location.search);
     const view = q.get('view') || 'card';
@@ -28,9 +28,19 @@
         isEventCapture: i === 0 ? 1 : 0,
         content: data[c.containerName] || ' ',
       }));
-      const page = { containerTotalNum: textObject.length, textObject };
+      const images = layout[view].imageObject || [];
+      const imageObject = images.map((c) => new ImageContainerProperty(c));
+      const page = { containerTotalNum: textObject.length + imageObject.length, textObject, imageObject };
       let result = await bridge.createStartUpPageContainer(new CreateStartUpPageContainer(page));
       if (result !== 0) result = (await bridge.rebuildPageContainer(new RebuildPageContainer(page))) ? 0 : result;
+      // images: the widget data carries base64 PNG; plugin pages take the file's bytes
+      for (const c of images) {
+        const b64 = data[c.containerName];
+        if (!b64) continue;
+        const bytes = Array.from(atob(b64.replace(/^data:[^,]*,/, '')), (ch) => ch.charCodeAt(0));
+        const r = await bridge.updateImageRawData(new ImageRawDataUpdate({ containerID: c.containerID, containerName: c.containerName, imageData: bytes }));
+        console.log(`image ${c.containerName}: ${r}`);
+      }
       status.textContent = `${view}: ${result === 0 ? 'drawn' : 'FAILED ' + result}`;
       console.log(status.textContent, JSON.stringify(data));
     } catch (err) {
