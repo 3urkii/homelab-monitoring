@@ -1080,27 +1080,60 @@ html:has(.tv-remote-sheet[open]) { overflow: hidden; }
   padding: 0.05rem 0.35rem;
   background: var(--surface);
 }
-.app-nav-group { display: flex; flex-direction: column; gap: 2px; }
 .app-nav-label {
   display: flex; align-items: center; gap: 0.5rem;
   padding: 0 0.6rem 0.25rem;
   font-size: 0.7rem; font-weight: 600; color: var(--comment);
   text-transform: uppercase; letter-spacing: 0.06em;
 }
-.app-nav-link {
-  display: flex; align-items: center;
-  min-height: 34px; padding: 0 0.6rem;
-  border-radius: 6px;
-  color: var(--fg); text-decoration: none;
-  font-size: 0.875rem; font-weight: 500;
+.app-search-slash { color: var(--comment); }
+.app-nav-search > span:not(.app-search-slash) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-nav-prompt {
+  padding: 0 0.5rem;
+  font-size: 0.78rem; color: var(--comment);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.app-nav-sub { min-height: 32px; padding-left: 1.5rem; font-weight: 400; color: var(--fg); opacity: 0.85; }
-.app-nav-link[aria-current="page"] { background: var(--current-line); opacity: 1; font-weight: 500; }
+.app-prompt-home { color: var(--green); }
+.app-prompt-path { color: var(--purple); }
+.app-nav-prompt .brand-cursor { background: var(--purple); }
+
+/* Tree: one fixed-height row per line, so filling in values never moves anything. */
+.app-tree { display: flex; flex-direction: column; margin-top: -0.35rem; }
+.app-tree-row {
+  display: flex; align-items: center;
+  height: 26px; padding: 0 0.5rem;
+  border-radius: 4px;
+  color: var(--fg); text-decoration: none;
+  font-size: 0.78rem; white-space: pre;
+}
+.app-tree-pre { color: var(--comment); flex-shrink: 0; }
+.app-tree-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.app-tree-star { color: var(--yellow); margin-right: 1ch; }
+.app-tree-area .app-tree-title { color: var(--comment); }
+.app-tree-val {
+  margin-left: auto; padding-left: 0.75rem;
+  color: var(--comment); font-size: 0.72rem; white-space: nowrap;
+}
+.app-tree-row[aria-current="page"] { background: var(--current-line); }
+.app-tree-row[aria-current="page"] .app-tree-val { color: var(--fg); }
+[data-area="me"]    .app-tree-mark, .app-tree-area[data-area="me"]    .app-tree-title, .app-nav-prompt[data-area="me"]    .app-prompt-path { color: var(--green); }
+[data-area="home"]  .app-tree-mark, .app-tree-area[data-area="home"]  .app-tree-title, .app-nav-prompt[data-area="home"]  .app-prompt-path { color: var(--pink); }
+[data-area="learn"] .app-tree-mark, .app-tree-area[data-area="learn"] .app-tree-title, .app-nav-prompt[data-area="learn"] .app-prompt-path { color: var(--orange); }
+[data-area="lab"]   .app-tree-mark, .app-tree-area[data-area="lab"]   .app-tree-title, .app-nav-prompt[data-area="lab"]   .app-prompt-path { color: var(--cyan); }
 @media (hover: hover) and (pointer: fine) {
-  .app-nav-link:hover { background: rgba(var(--purple-rgb), 0.08); opacity: 1; }
+  a.app-tree-row:hover { background: rgba(var(--purple-rgb), 0.08); }
   .app-nav-search:hover { border-color: var(--comment); }
 }
-.app-nav-link:focus-visible, .app-nav-search:focus-visible, .app-tab:focus-visible,
+.app-nav-status {
+  margin: auto -0.75rem -1.25rem;
+  display: flex; gap: 0.75rem;
+  padding: 0.5rem 1.25rem calc(0.5rem + var(--safe-bottom, 0px));
+  border-top: 1px solid var(--current-line);
+  background: var(--bg);
+  font-size: 0.72rem; color: var(--comment);
+}
+.app-status-clock { margin-left: auto; }
+.app-tree-row:focus-visible, .app-nav-search:focus-visible, .app-tab:focus-visible,
 .app-sheet-link:focus-visible, .app-sheet-close:focus-visible {
   outline: 2px solid var(--purple); outline-offset: 1px;
 }

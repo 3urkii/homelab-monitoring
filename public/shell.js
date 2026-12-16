@@ -33,12 +33,8 @@
   }
   const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
 
-  function isCurrent(href) {
-    if (/^https?:/.test(href)) return false;
-    const here = location.pathname.replace(/\/+$/, '') || '/';
-    const target = href.replace(/\/+$/, '') || '/';
-    return here === target || (target !== '/' && here.startsWith(target + '/'));
-  }
+  const NT = window.NavTree;
+  const isCurrent = (href) => NT.isCurrent(href, location.pathname);
   const currentAttr = (href) => (isCurrent(href) ? ' aria-current="page"' : '');
   const extAttr = (item) => (item.external ? ' target="_blank" rel="noopener"' : '');
   const extMark = (item) => (item.external ? '<span class="app-ext" aria-hidden="true">↗</span>' : '');
@@ -52,21 +48,33 @@
 
   /* ---------------- Sidebar ---------------- */
 
+  // A value slot for the module's glance (filled by fillValues), on its first row only.
+  const valueSlot = (moduleId) => `<span class="app-tree-val" data-value-for="${esc(moduleId)}"></span>`;
+
+  function treeRowHtml(r) {
+    const pre = `<span class="app-tree-pre" aria-hidden="true">${esc(r.prefix)}</span>`;
+    if (r.kind === 'area') {
+      return `<div class="app-tree-row app-tree-area" data-area="${esc(r.areaId)}">${pre}<span class="app-tree-title">${esc(r.title)}/</span></div>`;
+    }
+    if (r.kind === 'today') {
+      return `<a class="app-tree-row app-tree-today" href="/"${r.current ? ' aria-current="page"' : ''}><span class="app-tree-star" aria-hidden="true">*</span><span class="app-tree-title">today</span></a>`;
+    }
+    const mark = r.current ? '<span class="app-tree-mark" aria-hidden="true">▸ </span>' : '';
+    const item = { external: r.external };
+    return `<a class="app-tree-row" data-area="${esc(r.areaId)}" href="${esc(r.href)}"${extAttr(item)}${r.current ? ' aria-current="page"' : ''}>${pre}${mark}<span class="app-tree-title">${esc(r.title)}</span>${extMark(item)}${r.firstOfModule ? valueSlot(r.moduleId) : ''}</a>`;
+  }
+
   function sidebarHtml(nav) {
-    const areas = (nav?.areas || []).map((a) => `
-      <div class="app-nav-group" data-area="${esc(a.id)}">
-        <div class="app-nav-label"><span class="app-dot" aria-hidden="true"></span>${esc(a.label)}</div>
-        ${a.items.map((i) => `<a class="app-nav-link app-nav-sub" href="${esc(i.href)}"${extAttr(i)}${currentAttr(i.href)}>${esc(i.title)}${extMark(i)}</a>`).join('')}
-      </div>`).join('');
+    const path = NT.promptPath(nav, location.pathname);
+    const at = NT.locate(nav, location.pathname);
     return `
-      <a class="app-nav-brand" href="/" aria-label="burkii.home"><span aria-hidden="true"><span class="bracket">[</span><span class="domain">burkii</span><span class="tld">.home</span><span class="bracket">]</span><span class="brand-cursor"></span></span></a>
+      <a class="app-nav-brand" href="/" aria-label="burkii.home"><span aria-hidden="true"><span class="bracket">[</span><span class="domain">burkii</span><span class="tld">.home</span><span class="bracket">]</span></span></a>
+      <div class="app-nav-prompt"${at ? ` data-area="${esc(at.area.id)}"` : ''} aria-hidden="true"><span class="app-prompt-home">~</span><span class="app-prompt-path">${esc(path.slice(1))}</span><span class="app-prompt-sign">$</span> <span class="brand-cursor"></span></div>
       <button class="app-nav-search" type="button" data-cmdk-open>
-        ${icon('search', 15)}<span>Search</span><kbd>${isMac ? '⌘' : 'Ctrl '}K</kbd>
+        <span class="app-search-slash" aria-hidden="true">/</span><span>search pages, lights, scenes</span><kbd>${isMac ? '⌘' : 'Ctrl '}K</kbd>
       </button>
-      <div class="app-nav-group">
-        <a class="app-nav-link" href="/"${currentAttr('/')}>Today</a>
-      </div>
-      ${areas}`;
+      <div class="app-tree">${NT.treeRows(nav, location.pathname).map(treeRowHtml).join('')}</div>
+      <div class="app-nav-status" aria-hidden="true"><span class="app-status-theme"></span><span class="app-status-clock"></span></div>`;
   }
 
   /* ---------------- Tab bar ---------------- */
