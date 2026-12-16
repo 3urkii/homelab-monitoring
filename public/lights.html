@@ -43,6 +43,12 @@ main {
 }
 .section-title .accent { color: var(--pink); margin-right: 0.5ch; }
 
+/* "$ lights --home" over "4 of 11 on", as on Today. */
+.hero { display: flex; flex-direction: column; gap: 0.3rem; }
+.hero-prompt { font-family: var(--font-ui); font-size: 0.75rem; color: var(--comment); }
+.hero-prompt .prompt { color: var(--green); margin-right: 0.6ch; }
+.hero-title { font-family: var(--font-display); font-size: 1.95rem; font-weight: 700; line-height: 1.15; letter-spacing: 0.01em; }
+
 .error-banner {
   background: rgba(var(--red-rgb), 0.08); border: 1px solid var(--red); border-radius: 4px;
   padding: 0.7rem 1rem; color: var(--red);
@@ -73,11 +79,11 @@ main {
   from { opacity: 0; transform: translateY(10px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-.room-card .glow {
-  position: absolute; inset: 0;
-  background: radial-gradient(circle at 30% 30%, var(--glow-color, transparent) 0%, transparent 60%);
-  pointer-events: none; transition: background 300ms var(--ease-out);
-}
+/* Calm card: pink edge while any light is on, grey when the room is off. */
+.room-card { --accent: var(--comment); }
+.room-card[data-on="true"] { --accent: var(--pink); }
+.room-level { height: 4px; border-radius: 2px; background: var(--current-line); overflow: hidden; }
+.room-level i { display: block; height: 100%; background: var(--accent); transition: width 300ms var(--ease-out); }
 .room-card-head { display: flex; align-items: flex-start; gap: 0.75rem; position: relative; }
 .power-orb {
   width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
@@ -92,14 +98,14 @@ main {
 }
 .room-card[data-on="true"] .power-orb,
 .power-orb[data-on="true"] {
-  border-color: var(--green); color: var(--green);
-  box-shadow: 0 0 12px rgba(var(--green-rgb), 0.35);
+  border-color: var(--pink); color: var(--pink);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--pink) calc(var(--glow-strength) * 80%), transparent);
 }
 .power-orb:active { transform: scale(0.94); }
 .room-card-info { flex: 1; min-width: 0; cursor: pointer; }
 .room-name {
   font-family: var(--font-display); font-weight: 700;
-  text-transform: uppercase; letter-spacing: 0.08em; font-size: 1.05rem;
+  letter-spacing: 0.01em; font-size: 1.3rem; line-height: 1.1;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .room-meta {
@@ -112,13 +118,15 @@ main {
 }
 .scene-chip {
   background: transparent; border: 1px solid var(--current-line);
-  color: var(--cyan);
-  font-family: var(--font-ui); font-size: 0.7rem;
-  text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--comment);
+  font-family: var(--font-ui); font-size: 0.72rem;
+  letter-spacing: 0;
   padding: 0.3rem 0.6rem; border-radius: 4px; cursor: pointer;
   transition: border-color 140ms var(--ease-out), background 140ms var(--ease-out);
 }
-.scene-chip:hover { border-color: var(--cyan); background: rgba(var(--cyan-rgb), 0.08); }
+.scene-chip::before { content: "~ "; color: var(--accent, var(--pink)); }
+.scene-chip[data-more="true"]::before { content: none; }
+.scene-chip:hover { border-color: var(--accent, var(--pink)); color: var(--fg); }
 .scene-chip:active { transform: scale(0.97); }
 .scene-chip[data-more="true"] { color: var(--comment); cursor: pointer; }
 
@@ -241,7 +249,7 @@ input[type=range].brightness {
   .room-grid { grid-template-columns: 1fr; gap: 0.75rem; }
   .room-card { padding: 1rem; min-height: 120px; }
   .power-orb { width: 44px; height: 44px; font-size: 16px; }
-  .room-name { font-size: 0.95rem; letter-spacing: 0.05em; }
+  .room-name { font-size: 1.2rem; }
   .room-sheet {
     max-height: 85vh;
     width: calc(100vw - 1.5rem);
@@ -325,6 +333,10 @@ input[type=range].brightness {
 </div>
 </div>
 <main>
+  <section class="hero">
+    <p class="hero-prompt"><span class="prompt">$</span>lights --home</p>
+    <h1 class="hero-title" id="lightsTitle">lights</h1>
+  </section>
   <div class="error-banner" id="errorBanner">home-assistant offline — reconnecting…</div>
   <section>
     <div class="section-title"><span class="accent">&gt;</span>ROOMS</div>
@@ -486,16 +498,14 @@ function render() {
 
 function renderRoomCard(room) {
   const card = document.createElement('article');
-  card.className = 'room-card';
+  card.className = 'room-card card-edge';
   card.dataset.roomId = room.id;
   card.dataset.on = String(roomAnyOn(room));
-  card.style.setProperty('--glow-color', glowFor(room));
 
   const top3 = room.scenes.slice(0, 3);
   const more = room.scenes.length - top3.length;
 
   card.innerHTML = `
-    <div class="glow" aria-hidden="true"></div>
     <div class="room-card-head">
       ${room.lights.length
         ? `<button class="power-orb" data-room-power type="button" aria-label="toggle ${escapeAttr(room.name)}">⏻</button>`
@@ -505,6 +515,7 @@ function renderRoomCard(room) {
         <div class="room-meta" data-room-meta>${escapeHtml(roomMetaText(room))}</div>
       </div>
     </div>
+    ${room.lights.length ? `<div class="room-level" aria-hidden="true"><i data-room-level style="width:${roomAvgPct(room)}%"></i></div>` : ''}
     ${room.scenes.length ? `
       <div class="scene-strip">
         ${top3.map((s) => `<button class="scene-chip" data-scene-id="${escapeAttr(s.entity_id)}" type="button">${escapeHtml(s.name)}</button>`).join('')}
@@ -546,9 +557,10 @@ function updateRoomCardDom(roomId) {
   const card = document.querySelector(`.room-card[data-room-id="${cssEscape(roomId)}"]`);
   if (!card) return;
   card.dataset.on = String(roomAnyOn(room));
-  card.style.setProperty('--glow-color', glowFor(room));
   const meta = card.querySelector('[data-room-meta]');
   if (meta) meta.textContent = roomMetaText(room);
+  const level = card.querySelector('[data-room-level]');
+  if (level) level.style.width = `${roomAvgPct(room)}%`;
 }
 
 function findRoom(roomId) {
@@ -568,6 +580,7 @@ function updateGlobalCounts() {
   on += state.unassigned.lights.filter((l) => l.on && l.reachable).length;
   document.getElementById('onCount').textContent = String(on);
   document.getElementById('totalCount').textContent = String(total);
+  document.getElementById('lightsTitle').textContent = `${on} of ${total} on`;
   document.getElementById('allOffBtn').disabled = on === 0;
 }
 
