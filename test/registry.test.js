@@ -100,6 +100,15 @@ test('buildBrief carries the owner name, trimmed, or null', async () => {
   assert.equal((await buildBrief(instances, req(), { ownerName: '  ' })).owner, null);
 });
 
+test('buildBrief greets only viewers allowed to see personal data by name', async () => {
+  const instances = [
+    makeInstance(def('ok', 'home'), { brief: () => ({ n: 1 }) }),
+    makeInstance(def('mine', 'me'), { brief: () => ({ x: 1 }), access: ['me@example.com'] }),
+  ];
+  assert.equal((await buildBrief(instances, req({ email: 'me@example.com' }), { ownerName: 'burkii' })).owner, 'burkii');
+  assert.equal((await buildBrief(instances, req({ email: 'x@example.com' }), { ownerName: 'burkii' })).owner, null);
+});
+
 test('every module has a unique id, a known area and a title', () => {
   const ids = new Set();
   for (const m of MODULES) {
