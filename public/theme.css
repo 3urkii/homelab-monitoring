@@ -8,8 +8,9 @@
  *
  * Two styles, set per page on <html data-style="…">:
  *   terminal  the lab (monitoring, minecraft): theme palette, mono, CRT, glows.
- *   calm      today, me, home, learn: the flat style below ("Calm style"),
- *             in the theme's own colours.
+ *   calm      today, me, home, learn: the same shell (mono, Rajdhani, $ and >
+ *             marks) without scanlines, a faint glow, and cards with an accent
+ *             edge ("Calm style").
  * Tune the calm style with the --calm-* tokens; colours come from the theme
  * blocks above, so a new theme restyles both styles.
  */
@@ -154,37 +155,37 @@
 }
 
 /* ============================================================
-   Calm style: flat and minimal
+   Calm style: the shell, quieter
    ------------------------------------------------------------
-   Pages with <html data-style="calm">. The theme's colours, in a
-   flat shape: thin borders, no shadows, no scanlines or glows,
-   Inter. The tokens below are the knobs for the shape.
+   Pages with <html data-style="calm">. Same type and terminal
+   marks as the lab, in the theme's colours, but no scanlines and
+   only a faint glow. Cards carry their accent as a left edge and
+   a "> label" inside (.card-edge, .card-label); set --accent on
+   the card. The tokens below are the knobs.
    ============================================================ */
 html[data-style="calm"] {
   --calm-radius: 8px;      /* cards, buttons, inputs */
   --calm-gap: 1.75rem;     /* between sections on Today */
+  --calm-glow: 0.15;       /* glow on dark themes; the lab uses the theme's own */
 
-  --font-ui: var(--font-sans);
-  --font-display: var(--font-sans);
   --radius: var(--calm-radius);
-  --glow-strength: 0;
+  --glow-strength: var(--calm-glow);
   --scanline-color: transparent;
 }
-html[data-style="calm"] body { font-variant-numeric: tabular-nums; }
+html[data-style="calm"][data-theme="catppuccin-latte"] { --calm-glow: 0; }
+/* Body text in mono; pages put headlines and big numbers in var(--font-display). */
+html[data-style="calm"] body { font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
 html[data-style="calm"] .page-header { background: var(--surface); }
-html[data-style="calm"] .brand { font-family: var(--font-sans); font-weight: 600; letter-spacing: -0.02em; }
-html[data-style="calm"] .brand .bracket { display: none; }
-html[data-style="calm"] .brand .domain,
-html[data-style="calm"] .brand .tld { color: var(--fg); }
-html[data-style="calm"] .brand-cursor { display: none; }
-/* Terminal marks ($ prompts, > before section names) belong to the lab. */
-html[data-style="calm"] .prompt,
-html[data-style="calm"] :is(.section-title, .sheet-section-label, .grow) > .accent:first-child,
-html[data-style="calm"] :is(.section-title, .sheet-section-label) > span > .accent:first-child { display: none; }
 html[data-style="calm"] :is(input, select, textarea) { font-weight: 400; letter-spacing: 0; }
-html[data-style="calm"] button { letter-spacing: 0.01em; }
-html[data-style="calm"] .empty-state .example::before { content: none; }
-html[data-style="calm"] :is(.section-title, .sheet-section-label) { letter-spacing: 0.06em; }
+html[data-style="calm"] .card-edge { border-left: 3px solid var(--accent, var(--current-line)); }
+html[data-style="calm"] .card-label {
+  font-family: var(--font-ui); font-size: 0.68rem; font-weight: 400;
+  color: var(--accent, var(--comment)); text-transform: lowercase; letter-spacing: 0.02em;
+}
+html[data-style="calm"] .card-label::before { content: "> "; opacity: 0.7; }
+html[data-style="calm"] .glow-text {
+  text-shadow: 0 0 16px color-mix(in srgb, var(--accent, var(--purple)) calc(var(--glow-strength) * 100%), transparent);
+}
 
 /* ---------- CRT scanline overlay (site-wide) ---------- */
 body::after {
@@ -1011,14 +1012,14 @@ html:has(.tv-remote-sheet[open]) { overflow: hidden; }
    ≥ 1000px  sidebar (.app-nav) on the left; body leaves room for it.
    < 1000px  tab bar (.app-tabbar) at the bottom, area sheets (.app-sheet).
    Always    command bar (.cmdk) on ⌘K / Ctrl+K and the search chip.
-   The shell is flat in both styles: it takes the page's colours but
-   always uses the sans font, so it reads as one frame around the pages.
+   The shell is flat in both styles: it takes the page's colours and
+   always uses the mono font, so it reads as one frame around the pages.
    Space is reserved before shell.js runs, so nothing jumps on load.
    ============================================================ */
 :root { --tabbar-h: 3.5rem; }
 
 .app-nav, .app-tabbar, .app-sheet, .cmdk {
-  font-family: var(--font-sans);
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
   text-transform: none;
@@ -1054,10 +1055,13 @@ html:has(.tv-remote-sheet[open]) { overflow: hidden; }
   display: flex; align-items: center; gap: 0.5rem;
   padding: 0 0.5rem;
   color: var(--fg); text-decoration: none;
-  font-size: 0.95rem; font-weight: 600; letter-spacing: -0.01em;
+  font-family: var(--font-ui); font-size: 0.9rem; font-weight: 700; letter-spacing: 0;
+  white-space: nowrap;
 }
-.app-nav-mark { width: 22px; height: 22px; border-radius: 6px; background: var(--fg); }
-html[data-style="terminal"] .app-nav-mark { background: var(--purple); }
+.app-nav-brand .bracket { color: var(--comment); }
+.app-nav-brand .domain  { color: var(--purple); text-shadow: 0 0 18px rgba(var(--purple-rgb), var(--glow-strength)); }
+.app-nav-brand .tld     { color: var(--pink); text-shadow: 0 0 18px rgba(var(--pink-rgb), var(--glow-strength)); }
+.app-nav-brand .brand-cursor { background: var(--purple); }
 .app-nav-search {
   display: flex; align-items: center; gap: 0.5rem;
   min-height: 36px; padding: 0 0.6rem;
