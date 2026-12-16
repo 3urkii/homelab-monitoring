@@ -17,7 +17,7 @@ The lab folds into a single "all systems up" line while nothing there needs atte
 
 **Navigation.** Wide windows have a sidebar with every area and page; phones and the iPhone Duo cover screen have a tab bar (an area with several pages opens a sheet). Press **⌘K** (Ctrl+K), or the search button, for the command bar: jump to a page, switch theme, open the TV remote, camera or weather, and switch lights, scenes and the TV.
 
-**Look.** The lab pages keep the terminal style (theme palette, JetBrains Mono, scanlines). Today, me, home and learn use a calm, flat style in Inter, in the same theme's colours. Themes: auto, Dracula, Catppuccin Latte, Nord, Tokyo Night. To adjust the calm style, edit the `--calm-*` tokens in the "Calm style" block of `public/theme.css`; colours come from the theme blocks above it.
+**Look.** Every page is the same shell: JetBrains Mono, Rajdhani headlines, `[burkii.home]`, `$` prompts and `>` section marks, in the theme's colours. The lab pages add scanlines and full glows. Today, me, home and learn are calmer: no scanlines, a faint glow on dark themes (none on Latte), and cards with a left edge and a `> label` in their area's colour. Themes: auto, Dracula, Catppuccin Latte, Nord, Tokyo Night. To adjust the calm style, edit the `--calm-*` tokens (`--calm-glow`, `--calm-radius`, `--calm-gap`) in the "Calm style" block of `public/theme.css`; colours come from the theme blocks above it. Set `ownerName` in `config.js` to be greeted by name on Today.
 
 Only features with a block in `config.js` appear. Personal areas (Oura, fitness, calendar) follow their `cfAccessEmails`: through Cloudflare Access, other users see neither the cards nor the menu entries.
 
