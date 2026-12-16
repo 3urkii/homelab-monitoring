@@ -1009,8 +1009,10 @@ html:has(.tv-remote-sheet[open]) { overflow: hidden; }
 /* ============================================================
    App shell, mounted by shell.js on every page with data-style
    ------------------------------------------------------------
-   ≥ 1000px  sidebar (.app-nav) on the left; body leaves room for it.
-   < 1000px  tab bar (.app-tabbar) at the bottom, area sheets (.app-sheet).
+   ≥ 1000px  sidebar (.app-nav) on the left, a tree of fixed-height rows
+             (.app-tree-row); body leaves room for it.
+   < 1000px  tab bar (.app-tabbar) at the bottom, sibling strip (.app-strip)
+             under the page header.
    Always    command bar (.cmdk) on ⌘K / Ctrl+K and the search chip.
    The shell is flat in both styles: it takes the page's colours and
    always uses the mono font, so it reads as one frame around the pages.
@@ -1018,17 +1020,17 @@ html:has(.tv-remote-sheet[open]) { overflow: hidden; }
    ============================================================ */
 :root { --tabbar-h: 3.5rem; }
 
-.app-nav, .app-tabbar, .app-sheet, .cmdk {
+.app-nav, .app-tabbar, .app-strip, .cmdk {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
   text-transform: none;
 }
 .app-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--comment); flex-shrink: 0; }
-[data-area="me"]    > .app-dot, [data-area="me"]    .app-nav-label .app-dot { background: var(--green); }
-[data-area="home"]  > .app-dot, [data-area="home"]  .app-nav-label .app-dot { background: var(--pink); }
-[data-area="learn"] > .app-dot, [data-area="learn"] .app-nav-label .app-dot { background: var(--orange); }
-[data-area="lab"]   > .app-dot, [data-area="lab"]   .app-nav-label .app-dot { background: var(--cyan); }
+[data-area="me"]    > .app-dot { background: var(--green); }
+[data-area="home"]  > .app-dot { background: var(--pink); }
+[data-area="learn"] > .app-dot { background: var(--orange); }
+[data-area="lab"]   > .app-dot { background: var(--cyan); }
 .app-ext { color: var(--comment); margin-left: 0.35em; font-size: 0.85em; }
 
 /* ---------- Sidebar ---------- */
@@ -1080,28 +1082,61 @@ html:has(.tv-remote-sheet[open]) { overflow: hidden; }
   padding: 0.05rem 0.35rem;
   background: var(--surface);
 }
-.app-nav-group { display: flex; flex-direction: column; gap: 2px; }
-.app-nav-label {
-  display: flex; align-items: center; gap: 0.5rem;
-  padding: 0 0.6rem 0.25rem;
-  font-size: 0.7rem; font-weight: 600; color: var(--comment);
-  text-transform: uppercase; letter-spacing: 0.06em;
+.app-search-slash { color: var(--comment); }
+.app-nav-search > span:not(.app-search-slash) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-nav-prompt {
+  padding: 0 0.5rem;
+  font-size: 0.78rem; color: var(--comment);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.app-nav-link {
+.app-prompt-home { color: var(--green); }
+.app-prompt-path { color: var(--purple); }
+.app-nav-prompt .brand-cursor { background: var(--purple); }
+
+/* Tree: one fixed-height row per line, so filling in values never moves anything. */
+.app-tree { display: flex; flex-direction: column; margin-top: -0.35rem; }
+.app-tree-row {
   display: flex; align-items: center;
-  min-height: 34px; padding: 0 0.6rem;
-  border-radius: 6px;
+  height: 26px; padding: 0 0.5rem;
+  border-radius: 4px;
   color: var(--fg); text-decoration: none;
-  font-size: 0.875rem; font-weight: 500;
+  font-size: 0.78rem; white-space: pre;
 }
-.app-nav-sub { min-height: 32px; padding-left: 1.5rem; font-weight: 400; color: var(--fg); opacity: 0.85; }
-.app-nav-link[aria-current="page"] { background: var(--current-line); opacity: 1; font-weight: 500; }
+.app-tree-pre { color: var(--comment); flex-shrink: 0; }
+.app-tree-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.app-tree-star { color: var(--yellow); margin-right: 1ch; }
+.app-tree-area .app-tree-title { color: var(--comment); }
+.app-tree-val {
+  margin-left: auto; padding-left: 0.75rem;
+  color: var(--comment); font-size: 0.72rem; white-space: nowrap;
+}
+.app-tree-dot {
+  display: inline-block; width: 6px; height: 6px; margin-right: 0.4rem;
+  border-radius: 50%; vertical-align: 1px;
+}
+.app-tree-dot[data-status="up"]       { background: var(--green); }
+.app-tree-dot[data-status="degraded"] { background: var(--orange); }
+.app-tree-dot[data-status="down"]     { background: var(--red); }
+.app-tree-row[aria-current="page"] { background: var(--current-line); }
+.app-tree-row[aria-current="page"] .app-tree-val { color: var(--fg); }
+[data-area="me"]    .app-tree-mark, .app-tree-area[data-area="me"]    .app-tree-title, .app-nav-prompt[data-area="me"]    .app-prompt-path { color: var(--green); }
+[data-area="home"]  .app-tree-mark, .app-tree-area[data-area="home"]  .app-tree-title, .app-nav-prompt[data-area="home"]  .app-prompt-path { color: var(--pink); }
+[data-area="learn"] .app-tree-mark, .app-tree-area[data-area="learn"] .app-tree-title, .app-nav-prompt[data-area="learn"] .app-prompt-path { color: var(--orange); }
+[data-area="lab"]   .app-tree-mark, .app-tree-area[data-area="lab"]   .app-tree-title, .app-nav-prompt[data-area="lab"]   .app-prompt-path { color: var(--cyan); }
 @media (hover: hover) and (pointer: fine) {
-  .app-nav-link:hover { background: rgba(var(--purple-rgb), 0.08); opacity: 1; }
+  a.app-tree-row:hover { background: rgba(var(--purple-rgb), 0.08); }
   .app-nav-search:hover { border-color: var(--comment); }
 }
-.app-nav-link:focus-visible, .app-nav-search:focus-visible, .app-tab:focus-visible,
-.app-sheet-link:focus-visible, .app-sheet-close:focus-visible {
+.app-nav-status {
+  margin: auto -0.75rem -1.25rem;
+  display: flex; gap: 0.75rem;
+  padding: 0.5rem 1.25rem calc(0.5rem + var(--safe-bottom, 0px));
+  border-top: 1px solid var(--current-line);
+  background: var(--bg);
+  font-size: 0.72rem; color: var(--comment);
+}
+.app-status-clock { margin-left: auto; }
+.app-tree-row:focus-visible, .app-nav-search:focus-visible, .app-tab:focus-visible {
   outline: 2px solid var(--purple); outline-offset: 1px;
 }
 
@@ -1141,32 +1176,41 @@ html:has(.tv-remote-sheet[open]) { overflow: hidden; }
   .app-tab span { display: none; }
 }
 
-/* ---------- Area sheet (tab bar) ---------- */
-.app-sheet {
-  width: min(22rem, calc(100vw - 1.5rem));
-  margin: auto auto calc(var(--tabbar-h) + var(--safe-bottom, 0px) + 0.5rem);
-  padding: 0.75rem;
-  border: 1px solid var(--current-line);
-  border-radius: max(var(--radius), 10px);
-  background: var(--surface);
-  color: var(--fg);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25);
+.app-tab[data-area="me"][aria-current="page"]    { color: var(--green); }
+.app-tab[data-area="home"][aria-current="page"]  { color: var(--pink); }
+.app-tab[data-area="learn"][aria-current="page"] { color: var(--orange); }
+.app-tab[data-area="lab"][aria-current="page"]   { color: var(--cyan); }
+
+/* ---------- Sibling strip (narrow windows) ----------
+   The current area's pages under the header; tabs only, the header carries the path. */
+.app-strip { display: none; }
+@media (max-width: 999.98px) {
+  .app-strip:not([hidden]) {
+    display: flex; gap: 1.25rem;
+    padding: 0 max(0.9rem, var(--safe-right, 0px)) 0 max(0.9rem, var(--safe-left, 0px));
+    border-bottom: 1px solid var(--current-line);
+    background: var(--bg);
+    font-family: var(--font-mono); font-size: 0.8rem;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .app-strip::-webkit-scrollbar { display: none; }
+  .conversation-page .app-strip { flex: none; }
 }
-.app-sheet::backdrop, .cmdk::backdrop { background: rgba(10, 12, 16, 0.35); }
-.app-sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 0 0 0.25rem; }
-.app-sheet-head .app-nav-label { padding: 0 0.5rem; }
-.app-sheet-close {
-  width: 44px; height: 44px; border: 0; background: transparent;
-  color: var(--comment); font-size: 1.4rem; cursor: pointer; border-radius: 8px;
+.app-strip-tab {
+  display: flex; align-items: center; flex-shrink: 0;
+  height: 40px;
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+  color: var(--comment); text-decoration: none; white-space: pre;
+  -webkit-tap-highlight-color: transparent;
 }
-.app-sheet-list { display: flex; flex-direction: column; gap: 2px; }
-.app-sheet-link {
-  display: flex; align-items: center;
-  min-height: 44px; padding: 0 0.75rem;
-  border-radius: 8px;
-  color: var(--fg); text-decoration: none; font-size: 0.95rem;
-}
-.app-sheet-link[aria-current="page"] { background: var(--current-line); font-weight: 500; }
+.app-strip-tab .app-tree-val { padding-left: 0.5rem; }
+.app-strip-tab[aria-current="page"] { color: var(--fg); }
+.app-strip[data-area="me"]    .app-strip-tab[aria-current="page"] { border-bottom-color: var(--green); }
+.app-strip[data-area="home"]  .app-strip-tab[aria-current="page"] { border-bottom-color: var(--pink); }
+.app-strip[data-area="learn"] .app-strip-tab[aria-current="page"] { border-bottom-color: var(--orange); }
+.app-strip[data-area="lab"]   .app-strip-tab[aria-current="page"] { border-bottom-color: var(--cyan); }
+.app-strip-tab:focus-visible { outline: 2px solid var(--purple); outline-offset: -2px; }
+.cmdk::backdrop { background: rgba(10, 12, 16, 0.35); }
 
 /* ---------- Command bar ---------- */
 .cmdk {

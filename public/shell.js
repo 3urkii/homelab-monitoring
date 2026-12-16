@@ -1,16 +1,21 @@
 /* Shared navigation for every page.
  *
- *   Sidebar      wide windows (≥ 1000px): Today, then each area (me · home · learn · lab)
- *                and its pages, with search at the top.
- *   Tab bar      narrower windows: Today and one tab per area. An area with one page
- *                links to it; an area with several opens a sheet listing them.
+ *   Sidebar      wide windows (≥ 1000px): a terminal-style tree (├─ me/ │ └─ sleep …) under a
+ *                prompt line showing where you are (~/home/lights$), search, and a status
+ *                line (theme, clock) at the bottom. Each module's first row carries its
+ *                Today glance value (hero value; a dot for problems, and "up" in lab).
+ *   Tab bar      narrower windows: Today and one tab per area; every tab is a link, an area's
+ *                to its first page that isn't external.
+ *   Strip        narrower windows, under the header: the current area's pages as tabs, with
+ *                the same values. Left out on Today and in single-page areas.
  *   Command bar  ⌘K / Ctrl+K, the sidebar's search, or the search chip in the header:
  *                jump to a page, switch theme, open the TV/camera/weather sheets, and
  *                control lights, scenes and the TV.
  *
  * Areas and pages come from /api/modules (personal pages are left out where the
  * visitor may not see them). The last answer is kept in localStorage so the sidebar
- * draws at once on the next page. Styles are in theme.css ("App shell").
+ * draws at once on the next page; values come from one /api/today fetch and fill in place.
+ * The tree logic is in nav-tree.js (window.NavTree). Styles are in theme.css ("App shell").
  */
 (function () {
   'use strict';
@@ -33,12 +38,8 @@
   }
   const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
 
-  function isCurrent(href) {
-    if (/^https?:/.test(href)) return false;
-    const here = location.pathname.replace(/\/+$/, '') || '/';
-    const target = href.replace(/\/+$/, '') || '/';
-    return here === target || (target !== '/' && here.startsWith(target + '/'));
-  }
+  const NT = window.NavTree;
+  const isCurrent = (href) => NT.isCurrent(href, location.pathname);
   const currentAttr = (href) => (isCurrent(href) ? ' aria-current="page"' : '');
   const extAttr = (item) => (item.external ? ' target="_blank" rel="noopener"' : '');
   const extMark = (item) => (item.external ? '<span class="app-ext" aria-hidden="true">↗</span>' : '');
@@ -52,65 +53,62 @@
 
   /* ---------------- Sidebar ---------------- */
 
+  // A value slot for the module's glance (filled by fillValues), on its first row only.
+  const valueSlot = (moduleId) => `<span class="app-tree-val" data-value-for="${esc(moduleId)}"></span>`;
+
+  function treeRowHtml(r) {
+    const pre = `<span class="app-tree-pre" aria-hidden="true">${esc(r.prefix)}</span>`;
+    if (r.kind === 'area') {
+      return `<div class="app-tree-row app-tree-area" data-area="${esc(r.areaId)}">${pre}<span class="app-tree-title">${esc(r.title)}/</span></div>`;
+    }
+    if (r.kind === 'today') {
+      return `<a class="app-tree-row app-tree-today" href="/"${r.current ? ' aria-current="page"' : ''}><span class="app-tree-star" aria-hidden="true">*</span><span class="app-tree-title">today</span></a>`;
+    }
+    const mark = r.current ? '<span class="app-tree-mark" aria-hidden="true">▸ </span>' : '';
+    const item = { external: r.external };
+    return `<a class="app-tree-row" data-area="${esc(r.areaId)}" href="${esc(r.href)}"${extAttr(item)}${r.current ? ' aria-current="page"' : ''}>${pre}${mark}<span class="app-tree-title">${esc(r.title)}</span>${extMark(item)}${r.firstOfModule ? valueSlot(r.moduleId) : ''}</a>`;
+  }
+
   function sidebarHtml(nav) {
-    const areas = (nav?.areas || []).map((a) => `
-      <div class="app-nav-group" data-area="${esc(a.id)}">
-        <div class="app-nav-label"><span class="app-dot" aria-hidden="true"></span>${esc(a.label)}</div>
-        ${a.items.map((i) => `<a class="app-nav-link app-nav-sub" href="${esc(i.href)}"${extAttr(i)}${currentAttr(i.href)}>${esc(i.title)}${extMark(i)}</a>`).join('')}
-      </div>`).join('');
+    const path = NT.promptPath(nav, location.pathname);
+    const at = NT.locate(nav, location.pathname);
     return `
-      <a class="app-nav-brand" href="/" aria-label="burkii.home"><span aria-hidden="true"><span class="bracket">[</span><span class="domain">burkii</span><span class="tld">.home</span><span class="bracket">]</span><span class="brand-cursor"></span></span></a>
+      <a class="app-nav-brand" href="/" aria-label="burkii.home"><span aria-hidden="true"><span class="bracket">[</span><span class="domain">burkii</span><span class="tld">.home</span><span class="bracket">]</span></span></a>
+      <div class="app-nav-prompt"${at ? ` data-area="${esc(at.area.id)}"` : ''} aria-hidden="true"><span class="app-prompt-home">~</span><span class="app-prompt-path">${esc(path.slice(1))}</span><span class="app-prompt-sign">$</span> <span class="brand-cursor"></span></div>
       <button class="app-nav-search" type="button" data-cmdk-open>
-        ${icon('search', 15)}<span>Search</span><kbd>${isMac ? '⌘' : 'Ctrl '}K</kbd>
+        <span class="app-search-slash" aria-hidden="true">/</span><span>search pages, lights, scenes</span><kbd>${isMac ? '⌘' : 'Ctrl '}K</kbd>
       </button>
-      <div class="app-nav-group">
-        <a class="app-nav-link" href="/"${currentAttr('/')}>Today</a>
-      </div>
-      ${areas}`;
+      <div class="app-tree">${NT.treeRows(nav, location.pathname).map(treeRowHtml).join('')}</div>
+      <div class="app-nav-status" aria-hidden="true"><span class="app-status-theme"></span><span class="app-status-clock"></span></div>`;
   }
 
   /* ---------------- Tab bar ---------------- */
 
   function tabbarHtml(nav) {
     const today = `<a class="app-tab" href="/"${currentAttr('/')}>${icon('today')}<span>Today</span></a>`;
+    const at = NT.locate(nav, location.pathname);
     const tabs = (nav?.areas || []).map((a) => {
-      const here = a.items.some((i) => isCurrent(i.href));
-      const cur = here ? ' aria-current="page"' : '';
-      if (a.items.length === 1) {
-        const i = a.items[0];
-        return `<a class="app-tab" data-area="${esc(a.id)}" href="${esc(i.href)}"${extAttr(i)}${cur}>${icon(a.id)}<span>${esc(cap(a.label))}</span></a>`;
-      }
-      return `<button class="app-tab" type="button" data-area="${esc(a.id)}" data-area-sheet="${esc(a.id)}" aria-haspopup="dialog"${cur}>${icon(a.id)}<span>${esc(cap(a.label))}</span></button>`;
+      const href = NT.tabHref(a);
+      if (!href) return '';
+      const cur = at?.area.id === a.id ? ' aria-current="page"' : '';
+      return `<a class="app-tab" data-area="${esc(a.id)}" href="${esc(href)}"${cur}>${icon(a.id)}<span>${esc(cap(a.label))}</span></a>`;
     }).join('');
     return today + tabs;
   }
 
-  function openAreaSheet(nav, areaId, opener) {
-    const area = (nav?.areas || []).find((a) => a.id === areaId);
-    if (!area) return;
-    let sheet = document.getElementById('areaSheet');
-    if (!sheet) {
-      sheet = document.createElement('dialog');
-      sheet.id = 'areaSheet';
-      sheet.className = 'app-sheet';
-      document.body.appendChild(sheet);
-      sheet.addEventListener('click', (e) => {
-        if (e.target === sheet || e.target.closest('a, [data-sheet-close]')) sheet.close();
-      });
-      sheet.addEventListener('close', () => sheet._opener?.focus?.());
-    }
-    sheet._opener = opener;
-    sheet.setAttribute('aria-label', area.label);
-    sheet.innerHTML = `
-      <div class="app-sheet-head" data-area="${esc(area.id)}">
-        <span class="app-nav-label"><span class="app-dot" aria-hidden="true"></span>${esc(area.label)}</span>
-        <button class="app-sheet-close" type="button" data-sheet-close aria-label="close">×</button>
-      </div>
-      <div class="app-sheet-list">
-        ${area.items.map((i) => `<a class="app-sheet-link" href="${esc(i.href)}"${extAttr(i)}${currentAttr(i.href)}>${esc(i.title)}${extMark(i)}</a>`).join('')}
-      </div>`;
-    if (typeof sheet.showModal === 'function') sheet.showModal();
-    else sheet.setAttribute('open', '');
+  /* ---------------- Sibling strip (narrow windows) ---------------- */
+
+  // The current area's pages as a row of tabs under the header; empty when the area has one page.
+  function stripHtml(nav) {
+    const sib = NT.siblings(nav, location.pathname);
+    if (!sib) return '';
+    const seen = new Set();
+    return sib.items.map((i) => {
+      const cur = isCurrent(i.href);
+      const first = !seen.has(i.id);
+      seen.add(i.id);
+      return `<a class="app-strip-tab" href="${esc(i.href)}"${extAttr(i)}${cur ? ' aria-current="page"' : ''}>${cur ? '<span class="app-tree-mark" aria-hidden="true">▸ </span>' : ''}<span>${esc(i.title)}</span>${extMark(i)}${first ? valueSlot(i.id) : ''}</a>`;
+    }).join('');
   }
 
   /* ---------------- Command bar ---------------- */
@@ -342,10 +340,39 @@
     });
   }
 
+  /* ---------------- Values and status line ---------------- */
+
+  function localDay(d = new Date()) {
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+
+  const DOT_STATUS = new Set(['up', 'degraded', 'down']);
+
+  // values: NavTree.glanceValues(). A slot whose module has no value stays empty.
+  function fillValues(values) {
+    document.querySelectorAll('#appNav [data-value-for], #appStrip [data-value-for]').forEach((slot) => {
+      const v = values[slot.dataset.valueFor];
+      // A dot only where it says something: any problem, and "up" for lab machines and servers.
+      const area = slot.closest('[data-area]')?.dataset.area;
+      const showDot = v && DOT_STATUS.has(v.status) && (v.status !== 'up' || area === 'lab');
+      const dot = showDot ? `<span class="app-tree-dot" data-status="${v.status}" aria-hidden="true"></span>` : '';
+      slot.innerHTML = v ? dot + esc(v.value ?? '') : '';
+    });
+  }
+
+  function showStatus() {
+    const theme = document.querySelector('#appNav .app-status-theme');
+    const clock = document.querySelector('#appNav .app-status-clock');
+    if (theme) theme.textContent = window.homelabTheme?.current() || '';
+    if (clock) clock.textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  }
+
   /* ---------------- Mount ---------------- */
 
   function mount() {
     if (document.getElementById('appNav')) return;
+    if (!NT) { console.warn('[shell] nav-tree.js is not loaded; no navigation on this page'); return; }
     let nav = readCache();
 
     const side = document.createElement('nav');
@@ -358,19 +385,32 @@
     tabs.className = 'app-tabbar';
     tabs.setAttribute('aria-label', 'areas');
 
+    const strip = document.createElement('nav');
+    strip.id = 'appStrip';
+    strip.className = 'app-strip';
+
+    let values = {};
     function draw() {
       side.innerHTML = sidebarHtml(nav);
       tabs.innerHTML = tabbarHtml(nav);
+      const html = stripHtml(nav);
+      const at = NT.locate(nav, location.pathname);
+      strip.innerHTML = html;
+      strip.hidden = !html;
+      if (at) {
+        strip.dataset.area = at.area.id;
+        strip.setAttribute('aria-label', `${at.area.label} pages`);
+      }
+      fillValues(values);
+      showStatus();
     }
     draw();
     document.body.prepend(side);
     document.body.appendChild(tabs);
+    const header = document.querySelector('.page-header');
+    if (header) header.after(strip); else document.body.prepend(strip);
+    showStatus();
     document.documentElement.classList.add('has-shell');
-
-    tabs.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-area-sheet]');
-      if (btn) openAreaSheet(nav, btn.dataset.areaSheet, btn);
-    });
 
     // Search chip in the header, for windows without the sidebar.
     const chrome = document.querySelector('.page-header .header-chrome');
@@ -386,6 +426,21 @@
     }
 
     mountCommandBar(() => nav);
+
+    // Glance values for the tree and the strip: drawn without them, filled in when they come.
+    // On Today, today.js already polls /api/today and hands each answer over (homelab:today),
+    // so the gutter follows the cards there without a second request.
+    const useToday = (today) => { values = NT.glanceValues(today); fillValues(values); };
+    document.addEventListener('homelab:today', (e) => useToday(e.detail));
+    if (!NT.isCurrent('/', location.pathname)) {
+      fetch(`/api/today?day=${localDay()}`, { cache: 'no-store' })
+        .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+        .then(useToday)
+        .catch((err) => console.warn(`[shell] couldn't load values: ${err.message}`));
+    }
+
+    document.addEventListener('homelab:themechange', showStatus);
+    setInterval(showStatus, 30_000);
 
     fetch('/api/modules', { cache: 'no-store' })
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })

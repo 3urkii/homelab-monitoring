@@ -191,7 +191,10 @@
     try {
       const r = await fetch(`/api/today?day=${localDay()}`, { cache: 'no-store' });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      render(await r.json());
+      const data = await r.json();
+      render(data);
+      // The shell's tree shows the same glance values; hand them over instead of fetching twice.
+      document.dispatchEvent(new CustomEvent('homelab:today', { detail: data }));
       errorShown = false;
     } catch (err) {
       if (!lastData) {
