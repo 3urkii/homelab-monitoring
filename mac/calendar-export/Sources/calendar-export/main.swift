@@ -4,11 +4,15 @@
 // Exports titles, times, location, URL, availability. Never notes, attendees, organiser or
 // alarms. Prints counts only (no titles) so logs stay free of calendar content.
 //
-// Usage: calendar-export [--out PATH | --stdout] [--config PATH] [--list-calendars]
+// Usage: calendar-export [--out PATH | --stdout] [--config PATH] [--list-calendars] [--watch]
 //                        [--days-back N] [--days-ahead N] [--then CMD ARGS...]
 //   --then: after a successful write, exec CMD with CALENDAR_EXPORT_FILE=<out> (launchd runs
 //           this binary directly, so the Calendars grant is its own, then hands over to the
 //           push script).
+//   --watch: export, then stay running and re-export on EventKit change notices (5 s debounce),
+//            on wake and every 60 min. CMD is spawned and waited on per changed export; an
+//            export identical to the last pushed one (ignoring generatedAt) is neither written
+//            nor pushed.
 import AppKit
 import Darwin
 import EventKit
@@ -33,6 +37,7 @@ struct Options {
     var config = "\(exportDir)/config.json"
     var stdout = false
     var listCalendars = false
+    var watch = false
     var daysBack = 7
     var daysAhead = 90
     var then: [String] = []
@@ -52,11 +57,12 @@ func parseArgs() -> Options {
         case "--config": o.config = value(a)
         case "--stdout": o.stdout = true
         case "--list-calendars": o.listCalendars = true
+        case "--watch": o.watch = true
         case "--days-back": o.daysBack = Int(value(a)) ?? -1
         case "--days-ahead": o.daysAhead = Int(value(a)) ?? -1
         case "--then": o.then = args; args = []
         case "-h", "--help":
-            print("usage: calendar-export [--out PATH | --stdout] [--config PATH] [--list-calendars] [--days-back N] [--days-ahead N] [--then CMD ARGS...]")
+            print("usage: calendar-export [--out PATH | --stdout] [--config PATH] [--list-calendars] [--watch] [--days-back N] [--days-ahead N] [--then CMD ARGS...]")
             exit(0)
         default: fail("unknown argument \(a)", 64)
         }
@@ -65,6 +71,7 @@ func parseArgs() -> Options {
         fail("--days-back/--days-ahead out of range", 64)
     }
     if o.then.isEmpty && CommandLine.arguments.contains("--then") { fail("--then needs a command", 64) }
+    if o.watch && (o.stdout || o.listCalendars) { fail("--watch cannot be combined with --stdout or --list-calendars", 64) }
     return o
 }
 
@@ -109,10 +116,14 @@ struct Config: Decodable {
     var rename: [String: String]?
 }
 
-func loadConfig(_ path: String) -> Config {
+struct ExportError: Error {
+    let reason: String
+}
+
+func loadConfig(_ path: String) throws -> Config {
     guard FileManager.default.fileExists(atPath: path) else { return Config() }
-    guard let data = FileManager.default.contents(atPath: path) else { fail("cannot read \(path)") }
-    do { return try JSONDecoder().decode(Config.self, from: data) } catch { fail("bad config \(path): \(error)") }
+    guard let data = FileManager.default.contents(atPath: path) else { throw ExportError(reason: "cannot read \(path)") }
+    do { return try JSONDecoder().decode(Config.self, from: data) } catch { throw ExportError(reason: "bad config \(path): \(error)") }
 }
 
 func keys(_ c: EKCalendar) -> [String] {
@@ -168,8 +179,10 @@ func hex(_ color: NSColor?) -> String {
 // MARK: - Main
 
 disclaimResponsibility()
-let opts = parseArgs()
-let cfg = loadConfig(opts.config)
+let opts = parseArgs() // usage errors exit 64 here, before any Calendars prompt
+// Bad config fails at startup (before any prompt); exportOnce() re-reads it every run.
+let startupConfig: Config
+do { startupConfig = try loadConfig(opts.config) } catch { fail((error as? ExportError)?.reason ?? "\(error)") }
 
 func authorize() async -> EKEventStore {
     let status = EKEventStore.authorizationStatus(for: .event)
@@ -184,36 +197,49 @@ func authorize() async -> EKEventStore {
 }
 
 let store = await authorize()
-store.refreshSourcesIfNecessary()
 
-let all = store.calendars(for: .event).sorted {
-    (($0.source?.title ?? ""), $0.title) < (($1.source?.title ?? ""), $1.title)
+func stamp(_ d: Date = Date()) -> String {
+    ISO8601DateFormatter.string(from: d, timeZone: TimeZone.current, formatOptions: [.withFullDate, .withFullTime, .withSpaceBetweenDateAndTime])
 }
 
 // Selection and display names; repeated names get " (account)" so the page can tell them apart.
-var selected: [EKCalendar] = all.filter { c in
-    (cfg.include?.isEmpty ?? true || matches(c, cfg.include)) && !matches(c, cfg.exclude)
+struct Selection {
+    let all: [EKCalendar]
+    let selected: [EKCalendar]
+    let names: [String: String] // calendarIdentifier → shown name, selected calendars only
 }
-func baseName(_ c: EKCalendar) -> String {
-    for k in keys(c) { if let n = cfg.rename?[k] { return n } }
-    return c.title
-}
-var names: [String: String] = [:]
-let counts = Dictionary(grouping: selected, by: baseName).mapValues(\.count)
-var used = Set<String>()
-for c in selected {
-    var n = baseName(c)
-    if counts[n, default: 0] > 1 { n = "\(n) (\(c.source?.title ?? "?"))" }
-    var unique = n
-    var i = 2
-    while used.contains(unique) { unique = "\(n) \(i)"; i += 1 }
-    used.insert(unique)
-    names[c.calendarIdentifier] = unique
+
+func selectCalendars(_ cfg: Config) -> Selection {
+    let all = store.calendars(for: .event).sorted {
+        (($0.source?.title ?? ""), $0.title) < (($1.source?.title ?? ""), $1.title)
+    }
+    let selected = all.filter { c in
+        (cfg.include?.isEmpty ?? true || matches(c, cfg.include)) && !matches(c, cfg.exclude)
+    }
+    func baseName(_ c: EKCalendar) -> String {
+        for k in keys(c) { if let n = cfg.rename?[k] { return n } }
+        return c.title
+    }
+    var names: [String: String] = [:]
+    let counts = Dictionary(grouping: selected, by: baseName).mapValues(\.count)
+    var used = Set<String>()
+    for c in selected {
+        var n = baseName(c)
+        if counts[n, default: 0] > 1 { n = "\(n) (\(c.source?.title ?? "?"))" }
+        var unique = n
+        var i = 2
+        while used.contains(unique) { unique = "\(n) \(i)"; i += 1 }
+        used.insert(unique)
+        names[c.calendarIdentifier] = unique
+    }
+    return Selection(all: all, selected: selected, names: names)
 }
 
 if opts.listCalendars {
-    let rows = all.map { c -> [String] in
-        let on = names[c.calendarIdentifier]
+    store.refreshSourcesIfNecessary()
+    let sel = selectCalendars(startupConfig)
+    let rows = sel.all.map { c -> [String] in
+        let on = sel.names[c.calendarIdentifier]
         return [on != nil ? "yes" : "no", c.source?.title ?? "", c.title, on ?? "", hex(c.color), c.calendarIdentifier]
     }
     let header = ["export", "account", "title", "shown as", "color", "id"]
@@ -224,95 +250,197 @@ if opts.listCalendars {
     exit(0)
 }
 
-var tz = TimeZone.current
-var greg = Calendar(identifier: .gregorian)
-greg.timeZone = tz
-let now = Date()
-let today = greg.startOfDay(for: now)
-let windowStart = greg.date(byAdding: .day, value: -opts.daysBack, to: today)!
-let windowEnd = greg.date(byAdding: .day, value: opts.daysAhead, to: today)!
+struct Export {
+    let data: Data
+    let key: Data // same encoding with generatedAt 0: equal keys = nothing changed
+    let events: Int
+    let calendars: Int
+    let total: Int
+}
 
-let dayFmt = DateFormatter()
-dayFmt.locale = Locale(identifier: "en_US_POSIX")
-dayFmt.calendar = greg
-dayFmt.timeZone = tz
-dayFmt.dateFormat = "yyyy-MM-dd"
+// One export pass. Re-reads config.json and the calendar list every time (watch mode lives
+// for days: calendars get added and renamed, the window moves with the date, the Mac travels).
+func exportOnce() throws -> Export {
+    store.refreshSourcesIfNecessary()
+    let cfg = try loadConfig(opts.config)
+    let sel = selectCalendars(cfg)
 
-let colors = Dictionary(uniqueKeysWithValues: selected.map { ($0.calendarIdentifier, hex($0.color)) })
-var events: [EventOut] = []
-if !selected.isEmpty {
-    // predicateForEvents expands recurrences itself; it caps a span at four years.
-    let pred = store.predicateForEvents(withStart: windowStart, end: windowEnd, calendars: selected)
-    for ev in store.events(matching: pred) {
-        guard ev.status != .canceled, let c = ev.calendar, let name = names[c.calendarIdentifier],
-              let s = ev.startDate, var e = ev.endDate else { continue }
-        if e < s { e = s }
-        let uid = ev.calendarItemExternalIdentifier ?? ev.calendarItemIdentifier
-        let busy: Bool
-        switch ev.availability {
-        case .free: busy = false
-        default: busy = true // busy, tentative, unavailable, not supported
-        }
-        let location = ev.location?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let common = (uid: uid, title: ev.title ?? "", location: (location?.isEmpty ?? true) ? nil : location,
-                      url: ev.url?.absoluteString, color: colors[c.calendarIdentifier] ?? "#8be9fd")
-        if ev.isAllDay {
-            // Dates in this Mac's zone; endDate exclusive. EventKit's all-day end is either the
-            // last day's 23:59:59 or the next midnight: step back a second, then forward a day.
-            let sd = greg.startOfDay(for: s)
-            var ed = greg.date(byAdding: .day, value: 1, to: greg.startOfDay(for: e.addingTimeInterval(-1)))!
-            if ed <= sd { ed = greg.date(byAdding: .day, value: 1, to: sd)! }
-            events.append(EventOut(uid: common.uid, title: common.title, location: common.location, url: common.url,
-                                   allDay: true, start: ms(sd), end: ms(ed), date: dayFmt.string(from: sd),
-                                   endDate: dayFmt.string(from: ed), busy: busy, calendar: name, color: common.color))
-        } else {
-            events.append(EventOut(uid: common.uid, title: common.title, location: common.location, url: common.url,
-                                   allDay: false, start: ms(s), end: ms(e), date: nil, endDate: nil,
-                                   busy: busy, calendar: name, color: common.color))
+    NSTimeZone.resetSystemTimeZone()
+    let tz = TimeZone.current
+    var greg = Calendar(identifier: .gregorian)
+    greg.timeZone = tz
+    let now = Date()
+    let today = greg.startOfDay(for: now)
+    let windowStart = greg.date(byAdding: .day, value: -opts.daysBack, to: today)!
+    let windowEnd = greg.date(byAdding: .day, value: opts.daysAhead, to: today)!
+
+    let dayFmt = DateFormatter()
+    dayFmt.locale = Locale(identifier: "en_US_POSIX")
+    dayFmt.calendar = greg
+    dayFmt.timeZone = tz
+    dayFmt.dateFormat = "yyyy-MM-dd"
+
+    let colors = Dictionary(uniqueKeysWithValues: sel.selected.map { ($0.calendarIdentifier, hex($0.color)) })
+    var events: [EventOut] = []
+    if !sel.selected.isEmpty {
+        // predicateForEvents expands recurrences itself; it caps a span at four years.
+        let pred = store.predicateForEvents(withStart: windowStart, end: windowEnd, calendars: sel.selected)
+        for ev in store.events(matching: pred) {
+            guard ev.status != .canceled, let c = ev.calendar, let name = sel.names[c.calendarIdentifier],
+                  let s = ev.startDate, var e = ev.endDate else { continue }
+            if e < s { e = s }
+            let uid = ev.calendarItemExternalIdentifier ?? ev.calendarItemIdentifier
+            let busy: Bool
+            switch ev.availability {
+            case .free: busy = false
+            default: busy = true // busy, tentative, unavailable, not supported
+            }
+            let location = ev.location?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let common = (uid: uid, title: ev.title ?? "", location: (location?.isEmpty ?? true) ? nil : location,
+                          url: ev.url?.absoluteString, color: colors[c.calendarIdentifier] ?? "#8be9fd")
+            if ev.isAllDay {
+                // Dates in this Mac's zone; endDate exclusive. EventKit's all-day end is either the
+                // last day's 23:59:59 or the next midnight: step back a second, then forward a day.
+                let sd = greg.startOfDay(for: s)
+                var ed = greg.date(byAdding: .day, value: 1, to: greg.startOfDay(for: e.addingTimeInterval(-1)))!
+                if ed <= sd { ed = greg.date(byAdding: .day, value: 1, to: sd)! }
+                events.append(EventOut(uid: common.uid, title: common.title, location: common.location, url: common.url,
+                                       allDay: true, start: ms(sd), end: ms(ed), date: dayFmt.string(from: sd),
+                                       endDate: dayFmt.string(from: ed), busy: busy, calendar: name, color: common.color))
+            } else {
+                events.append(EventOut(uid: common.uid, title: common.title, location: common.location, url: common.url,
+                                       allDay: false, start: ms(s), end: ms(e), date: nil, endDate: nil,
+                                       busy: busy, calendar: name, color: common.color))
+            }
         }
     }
-}
-events.sort { ($0.start, $1.allDay ? 1 : 0, $0.title) < ($1.start, $0.allDay ? 1 : 0, $1.title) }
+    events.sort { ($0.start, $1.allDay ? 1 : 0, $0.title) < ($1.start, $0.allDay ? 1 : 0, $1.title) }
 
-let out = ExportOut(
-    generatedAt: ms(now), timezone: tz.identifier, windowStart: ms(windowStart), windowEnd: ms(windowEnd),
-    calendars: selected.map { CalendarOut(id: $0.calendarIdentifier, name: names[$0.calendarIdentifier]!,
-                                          account: $0.source?.title ?? "", color: colors[$0.calendarIdentifier]!) },
-    events: events
-)
-let enc = JSONEncoder()
-enc.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-let data: Data
-do { data = try enc.encode(out) } catch { fail("encoding failed: \(error)") }
-
-if opts.stdout {
-    FileHandle.standardOutput.write(data)
-    FileHandle.standardOutput.write(Data("\n".utf8))
-    note("\(events.count) events from \(selected.count) of \(all.count) calendars")
-    exit(0)
+    func output(_ generatedAt: Int64) -> ExportOut {
+        ExportOut(
+            generatedAt: generatedAt, timezone: tz.identifier, windowStart: ms(windowStart), windowEnd: ms(windowEnd),
+            calendars: sel.selected.map { CalendarOut(id: $0.calendarIdentifier, name: sel.names[$0.calendarIdentifier]!,
+                                                      account: $0.source?.title ?? "", color: colors[$0.calendarIdentifier]!) },
+            events: events
+        )
+    }
+    let enc = JSONEncoder()
+    enc.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+    do {
+        return Export(data: try enc.encode(output(ms(now))), key: try enc.encode(output(0)),
+                      events: events.count, calendars: sel.selected.count, total: sel.all.count)
+    } catch { throw ExportError(reason: "encoding failed: \(error)") }
 }
 
 // Atomic write: temp file in the same directory, then rename over the old export.
-let outURL = URL(fileURLWithPath: opts.out)
-let dir = outURL.deletingLastPathComponent().path
-do {
-    try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-} catch { fail("cannot create \(dir): \(error.localizedDescription)") }
-let tmp = "\(opts.out).tmp-\(getpid())"
-guard FileManager.default.createFile(atPath: tmp, contents: data, attributes: [.posixPermissions: 0o600]) else {
-    fail("cannot write \(tmp)")
+func writeExport(_ data: Data) throws {
+    let dir = URL(fileURLWithPath: opts.out).deletingLastPathComponent().path
+    do {
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    } catch { throw ExportError(reason: "cannot create \(dir): \(error.localizedDescription)") }
+    let tmp = "\(opts.out).tmp-\(getpid())"
+    guard FileManager.default.createFile(atPath: tmp, contents: data, attributes: [.posixPermissions: 0o600]) else {
+        throw ExportError(reason: "cannot write \(tmp)")
+    }
+    guard rename(tmp, opts.out) == 0 else {
+        let err = String(cString: strerror(errno))
+        unlink(tmp)
+        throw ExportError(reason: "cannot rename into \(opts.out): \(err)")
+    }
 }
-guard rename(tmp, opts.out) == 0 else {
-    let err = String(cString: strerror(errno))
-    unlink(tmp)
-    fail("cannot rename into \(opts.out): \(err)")
-}
-let stamp = ISO8601DateFormatter.string(from: now, timeZone: tz, formatOptions: [.withFullDate, .withFullTime, .withSpaceBetweenDateAndTime])
-note("\(stamp) exported \(events.count) events from \(selected.count) of \(all.count) calendars")
 
-if !opts.then.isEmpty {
-    setenv("CALENDAR_EXPORT_FILE", opts.out, 1)
-    var argv: [UnsafeMutablePointer<CChar>?] = opts.then.map { strdup($0) } + [nil]
-    execvp(opts.then[0], &argv)
-    fail("cannot exec \(opts.then[0]): \(String(cString: strerror(errno)))")
+func reason(_ error: Error) -> String { (error as? ExportError)?.reason ?? "\(error)" }
+
+// MARK: - One shot (default): export, then exec --then
+
+if !opts.watch {
+    let ex: Export
+    do { ex = try exportOnce() } catch { fail(reason(error)) }
+    if opts.stdout {
+        FileHandle.standardOutput.write(ex.data)
+        FileHandle.standardOutput.write(Data("\n".utf8))
+        note("\(ex.events) events from \(ex.calendars) of \(ex.total) calendars")
+        exit(0)
+    }
+    do { try writeExport(ex.data) } catch { fail(reason(error)) }
+    note("\(stamp()) exported \(ex.events) events from \(ex.calendars) of \(ex.total) calendars")
+    if !opts.then.isEmpty {
+        setenv("CALENDAR_EXPORT_FILE", opts.out, 1)
+        var argv: [UnsafeMutablePointer<CChar>?] = opts.then.map { strdup($0) } + [nil]
+        execvp(opts.then[0], &argv)
+        fail("cannot exec \(opts.then[0]): \(String(cString: strerror(errno)))")
+    }
+    exit(0)
 }
+
+// MARK: - Watch: export on change, spawn --then and wait
+
+// Runs --then with stdout/stderr inherited and CALENDAR_EXPORT_FILE set; returns its exit code
+// (128 + signal if killed, 127 if it could not be started).
+func runThen() -> Int32 {
+    var argv: [UnsafeMutablePointer<CChar>?] = opts.then.map { strdup($0) } + [nil]
+    defer { argv.forEach { free($0) } }
+    var pid: pid_t = 0
+    let rc = posix_spawnp(&pid, opts.then[0], nil, nil, &argv, environ)
+    guard rc == 0 else {
+        note("\(stamp()) cannot start \(opts.then[0]): \(String(cString: strerror(rc)))")
+        return 127
+    }
+    var status: Int32 = 0
+    while waitpid(pid, &status, 0) < 0 {
+        if errno != EINTR { return 127 }
+    }
+    let sig = status & 0x7f
+    return sig == 0 ? (status >> 8) & 0xff : 128 + sig
+}
+
+// Everything below runs on the main queue, so runs never overlap; `running`/`pending` make
+// that explicit: a request during a run queues exactly one more.
+setenv("CALENDAR_EXPORT_FILE", opts.out, 1)
+var lastKey: Data? // key of the last export written and (with --then) pushed with exit 0
+var running = false
+var pending = false
+var debounce: DispatchWorkItem?
+
+func runWatched() {
+    if running { pending = true; return }
+    running = true
+    defer {
+        running = false
+        if pending { pending = false; requestRun() }
+    }
+    let ex: Export
+    do { ex = try exportOnce() } catch { note("\(stamp()) export failed: \(reason(error))"); return }
+    if ex.key == lastKey { note("\(stamp()) \(ex.events) events, unchanged"); return }
+    do { try writeExport(ex.data) } catch { note("\(stamp()) export failed: \(reason(error))"); return }
+    if opts.then.isEmpty {
+        lastKey = ex.key
+        note("\(stamp()) \(ex.events) events, written")
+        return
+    }
+    let code = runThen()
+    if code == 0 {
+        lastKey = ex.key
+        note("\(stamp()) \(ex.events) events, pushed")
+    } else {
+        note("\(stamp()) \(ex.events) events, push failed (exit \(code))") // retried on the next change or hourly
+    }
+}
+
+// 5 s trailing debounce: a burst of edits (or a sync landing many changes) → one run.
+func requestRun() {
+    debounce?.cancel()
+    let work = DispatchWorkItem { runWatched() }
+    debounce = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: work)
+}
+
+runWatched()
+_ = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { _ in requestRun() }
+_ = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in requestRun() }
+_ = Timer.scheduledTimer(withTimeInterval: 60 * 60, repeats: true) { _ in requestRun() }
+
+// Keep the process alive by suspending the top-level task, which hands the main thread back to
+// the async-main run loop (main queue, timers, notifications). dispatchMain() traps when called
+// from top-level async code and RunLoop.main.run() would starve the main queue.
+while true { try? await Task.sleep(for: .seconds(86_400)) }
