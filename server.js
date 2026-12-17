@@ -17,6 +17,7 @@ const { validateCameraConfig, resolveCameraConfig } = require('./lib/camera.js')
 const { validateOuraConfig } = require('./lib/oura.js');
 const { validateFitnessConfig } = require('./lib/fitness.js');
 const { validateCalendarConfig } = require('./lib/calendar.js');
+const { validateHermesConfig } = require('./lib/hermes_link.js');
 const { setupModules, mountShell } = require('./lib/registry.js');
 const MODULES = require('./lib/modules/index.js');
 const { originGuard, validateAllowedHosts } = require('./lib/origin_guard.js');
@@ -179,6 +180,9 @@ function validateConfig(cfg) {
   }
   if (cfg.calendar !== undefined) {
     for (const e of validateCalendarConfig(cfg.calendar)) errors.push(e);
+  }
+  if (cfg.hermes !== undefined) {
+    for (const e of validateHermesConfig(cfg.hermes)) errors.push(e);
   }
   if (errors.length) {
     throw new Error('config.js validation failed:\n  - ' + errors.join('\n  - '));
