@@ -14,26 +14,31 @@ test('parseTasks keeps valid tasks', () => {
 
 test('parseTasks drops bad entries and strips control chars', () => {
   const { tasks } = parseTasks(wrap([
-    t('e1', ''),
-    t('e2', 'x'.repeat(201)),
-    t('e3', 'ok', { due: 'tomorrow' }),
-    t('e4', 'ok', { notes: 'n'.repeat(2001) }),
-    { ...t('e5', 'ok'), id: 42 },
+    t('aaaaa1', ''),
+    t('aaaaa2', 'x'.repeat(201)),
+    t('aaaaa3', 'ok', { due: 'tomorrow' }),
+    t('aaaaa4', 'ok', { notes: 'n'.repeat(2001) }),
+    { ...t('aaaaa5', 'ok'), id: 42 },
     null,
-    t('e6', 'a\u0007b\nc\td\u0085e', { extra: 'dropped' }),
+    t('aaaaa6', 'a\u0007b\nc\td\u0085e', { extra: 'dropped' }),
   ]), { now: NOW });
-  assert.deepEqual(tasks.map((x) => x.id), ['e6']);
+  assert.deepEqual(tasks.map((x) => x.id), ['aaaaa6']);
   assert.equal(tasks[0].title, 'ab c de');
   assert.equal('extra' in tasks[0], false);
 });
 
+test('parseTasks requires ids of exactly 6 lowercase alphanumerics', () => {
+  const { tasks } = parseTasks(wrap(['abc', 'ABCDEF', 'abc-12', 'abcdefg', 'abc123'].map((id) => t(id, 'x'))), { now: NOW });
+  assert.deepEqual(tasks.map((x) => x.id), ['abc123']);
+});
+
 test('parseTasks caps open tasks at 500, keeping done ones', () => {
-  const open = Array.from({ length: 600 }, (_, i) => t(`o${i}`, 'x'));
-  const done = [t('d1', 'y', { doneAt: 5 })];
+  const open = Array.from({ length: 600 }, (_, i) => t(`o${String(i).padStart(5, '0')}`, 'x'));
+  const done = [t('dddddd', 'y', { doneAt: 5 })];
   const { tasks } = parseTasks(wrap([...open, ...done]), { now: NOW });
   assert.equal(tasks.filter((x) => x.doneAt === null).length, 500);
-  assert.equal(tasks[0].id, 'o0');
-  assert.ok(tasks.some((x) => x.id === 'd1'));
+  assert.equal(tasks[0].id, 'o00000');
+  assert.ok(tasks.some((x) => x.id === 'dddddd'));
 });
 
 test('parseTasks rejects malformed input', () => {
@@ -44,10 +49,10 @@ test('parseTasks rejects malformed input', () => {
 });
 
 const fixture = () => parseTasks(wrap([
-  t('u', 'Undated', { createdAt: 1 }),
-  t('t', 'Today thing', { due: '2026-12-17' }),
-  t('o', 'Overdue thing', { due: '2026-12-16' }),
-  t('d', 'Finished', { due: '2026-12-16', doneAt: 9 }),
+  t('uuuuuu', 'Undated', { createdAt: 1 }),
+  t('tttttt', 'Today thing', { due: '2026-12-17' }),
+  t('oooooo', 'Overdue thing', { due: '2026-12-16' }),
+  t('d00000', 'Finished', { due: '2026-12-16', doneAt: 9 }),
 ]), { now: NOW }).tasks;
 const ctx = { day: '2026-12-17', now: NOW };
 
@@ -63,7 +68,7 @@ test('tasksGlance: counts and orders open tasks', () => {
 });
 
 test('tasksGlance: truncates long titles to 60 chars', () => {
-  const tasks = parseTasks(wrap([t('l', 'z'.repeat(100))]), { now: NOW }).tasks;
+  const tasks = parseTasks(wrap([t('llllll', 'z'.repeat(100))]), { now: NOW }).tasks;
   const g = tasksGlance({ tasks, fetchedAt: NOW, error: null }, ctx);
   assert.equal(JSON.stringify(g.lines[1]).includes('z'.repeat(60) + '…'), true);
   assert.equal(JSON.stringify(g.lines[1]).includes('z'.repeat(61)), false);
