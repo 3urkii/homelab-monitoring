@@ -754,6 +754,7 @@ registerFitnessRoutes(app, devFitness, {
 // glance builder is the same function production uses; only its inputs are mocked.
 const M = Object.fromEntries(require('./lib/modules/index.js').map((m) => [m.id, m]));
 const { requestDay } = require('./lib/day.js');
+const { tasksGlance, tasksBrief } = require('./lib/tasks.js');
 // Calendar mock: a day built around the current time (one past, one soon, two later, tomorrow).
 function mockCalendarState() {
   const now = new Date();
@@ -831,9 +832,9 @@ const devModules = [
     glance: (req) => {
       const day = requestDay(req);
       const state = devTasksState(day);
-      return M.tasks.tasksGlance(state, { day, now: Date.now() });
+      return tasksGlance(state, { day, now: Date.now() });
     },
-    brief: (req) => { const day = requestDay(req); return M.tasks.tasksBrief(devTasksState(day), { day }); },
+    brief: (req) => { const day = requestDay(req); return tasksBrief(devTasksState(day), { day }); },
   }),
   makeInstance(M.fitness, { nav: [{ href: '/fitness' }], glance: (req) => M.fitness.fitnessGlance(devFitness.log(), requestDay(req)) }),
   makeInstance(M.weather, { glance: () => M.weather.weatherGlance(mockWeather()), brief: () => M.weather.weatherBrief(mockWeather()) }),
