@@ -252,3 +252,52 @@ test('widget card: every image is a PNG of its container size', () => {
     assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [width, height], name);
   }
 });
+
+// Tasks from the Air: one row at the bottom of the list in both views, labelled "tasks".
+const task = (title) => ({ id: 'abc123', title, notes: null, due: null, createdAt: 1, doneAt: null });
+const withTasks = (m, t) => ({ ...m, tasks: { open: 0, overdue: [], dueToday: [], fetchedAt: NOW, stale: false, ...t } });
+
+test('widget tasks: count on the card, most urgent title in the expanded view', () => {
+  const w = build(withTasks(mkModules(), { open: 3, overdue: [task('Renew passport')], dueToday: [task('Call mum')] }));
+  assert.equal(w.cardTimes.split('\n').at(-1), 'tasks');
+  assert.equal(w.cardEvents.split('\n').at(-1), '3 open, 1 overdue, 1 today');
+  assert.equal(w.times.split('\n').at(-1), 'tasks');
+  assert.equal(w.eventsLong.split('\n').at(-1), 'Renew passport');
+  assert.equal(w.ends.split('\n').at(-1), '3 open');
+});
+
+test('widget tasks: nothing due shows the count only; none open shows no row', () => {
+  const w = build(withTasks(mkModules(), { open: 2 }));
+  assert.equal(w.cardEvents.split('\n').at(-1), '2 open');
+  assert.equal(w.eventsLong.split('\n').at(-1), '2 open');
+  assert.equal(w.ends.split('\n').at(-1), '');
+  const none = build(withTasks(mkModules(), { open: 0 }));
+  assert.ok(!none.cardTimes.split('\n').includes('tasks'));
+  assert.ok(!none.times.split('\n').includes('tasks'));
+  assert.deepEqual(build(mkModules()).times, none.times);
+});
+
+test('widget tasks: the row takes a slot from a busy day, never pushed off', () => {
+  const m = mkModules();
+  m.calendar.events = Array.from({ length: 9 }, (_, i) => ev(`Meeting ${i}`, `1${i}:00`, `1${i}:30`));
+  const w = build(withTasks(m, { open: 1 }));
+  const card = w.cardTimes.split('\n');
+  const exp = w.times.split('\n');
+  assert.equal(card.length, CARD_ROWS);
+  assert.equal(exp.length, AGENDA_ROWS);
+  assert.equal(card.at(-1), 'tasks');
+  assert.equal(exp.at(-1), 'tasks');
+  assert.match(w.cardEvents.split('\n').at(-2), /^\+\d+ more today$/);
+  assert.match(w.eventsLong.split('\n').at(-2), /^\+\d+ more today$/);
+});
+
+test('widget tasks: stale list is marked, titles are ASCII and fit', () => {
+  const long = 'Café — sort out the renewal paperwork for the passport office before the trip';
+  const w = build(withTasks(mkModules(), { open: 1, overdue: [task(long)], stale: true }));
+  assert.equal(w.cardEvents.split('\n').at(-1), '1 open, 1 overdue (old)');
+  assert.equal(w.ends.split('\n').at(-1), 'old');
+  const t = w.eventsLong.split('\n').at(-1);
+  assert.ok(/^[\x20-\x7e]+$/.test(t), t);
+  assert.ok(font.width(t) <= LAYOUT.expanded.eventsLong[2], t);
+  assert.ok(t.startsWith('Cafe'));
+});
