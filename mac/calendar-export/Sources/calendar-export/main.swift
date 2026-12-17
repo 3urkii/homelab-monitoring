@@ -402,7 +402,8 @@ let heartbeat: TimeInterval = 20 * 60 // keeps events.json mtime under the dashb
 let selfEcho: TimeInterval = 3 // our own refresh can post EKEventStoreChanged: notices this soon after a run…
 let echoDelay: TimeInterval = 30 // …are scheduled 30 s out instead of 5 s (bounds a self-trigger loop, still catches edits made during a run)
 var lastKey: Data? // key of the last export written and (with --then) pushed with exit 0
-var forcePush = false // set by the heartbeat: push even if unchanged
+var lastFailedKey: Data? // key of the most recent export whose push failed; cleared on any successful push
+var forcePush = false // set by the heartbeat: the next export pushes even if unchanged (consumed by it)
 var heartbeatTimer: Timer?
 var slowChangesUntil = Date.distantPast
 var quiet = false // "unchanged" already logged for this streak of unchanged runs
@@ -434,8 +435,16 @@ func runWatched() {
     }
     let ex: Export
     do { ex = try exportOnce() } catch { quiet = false; note("\(stamp()) export failed: \(reason(error))"); return }
-    if ex.key == lastKey && !forcePush {
-        if !quiet { note("\(stamp()) \(ex.events) events, unchanged") }
+    // The heartbeat's force is used up by the first export after it, pushed or not, so a failed
+    // heartbeat push leaves only its own 60 s retry; echo runs after it don't push again.
+    let forced = forcePush
+    forcePush = false
+    // Retries and heartbeat runs always push. Any other run skips output already pushed (lastKey)
+    // and output whose push just failed (lastFailedKey): with the host down, echo-driven runs
+    // never push, only a genuine change or heartbeat (+ its one retry) does.
+    if !forced && !isRetry && (ex.key == lastKey || ex.key == lastFailedKey) {
+        let why = ex.key == lastKey ? "unchanged" : "unchanged (last push failed)"
+        if !quiet { note("\(stamp()) \(ex.events) events, \(why)") }
         quiet = true
         return
     }
@@ -443,7 +452,6 @@ func runWatched() {
     do { try writeExport(ex.data) } catch { note("\(stamp()) export failed: \(reason(error))"); return }
     if opts.then.isEmpty {
         lastKey = ex.key
-        forcePush = false
         armHeartbeat()
         note("\(stamp()) \(ex.events) events, written")
         return
@@ -451,11 +459,12 @@ func runWatched() {
     let code = runThen()
     if code == 0 {
         lastKey = ex.key
-        forcePush = false
+        lastFailedKey = nil
         armHeartbeat()
         note("\(stamp()) \(ex.events) events, pushed")
     } else {
         note("\(stamp()) \(ex.events) events, push failed (exit \(code))")
+        lastFailedKey = ex.key
         // One retry per failed change/heartbeat run; a failed retry waits for the next trigger.
         if !isRetry { requestRun(after: 60, retry: true) }
     }
