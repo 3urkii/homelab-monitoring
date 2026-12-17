@@ -754,6 +754,7 @@ registerFitnessRoutes(app, devFitness, {
 // glance builder is the same function production uses; only its inputs are mocked.
 const M = Object.fromEntries(require('./lib/modules/index.js').map((m) => [m.id, m]));
 const { requestDay } = require('./lib/day.js');
+const { tasksGlance, tasksBrief } = require('./lib/tasks.js');
 // Calendar mock: a day built around the current time (one past, one soon, two later, tomorrow).
 function mockCalendarState() {
   const now = new Date();
@@ -804,6 +805,12 @@ app.get('/api/calendar/events', (req, res) => {
 const devZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const devCalendarState = () => withoutHidden(mockCalendarState(), devHidden.list());
 
+// Mock Air list: one overdue, one due today, one titled with markup to check escaping.
+function devTasksState(day) {
+  const t = (id, title, due) => ({ id, title, notes: null, due, createdAt: Date.now() - 86_400_000, doneAt: null });
+  return { fetchedAt: Date.now(), error: null, tasks: [t('aaaaa1', 'Renew passport', require('./lib/day.js').addDays(day, -2)), t('aaaaa2', '<b>x</b>', day), t('aaaaa3', 'Water plants', null)] };
+}
+
 const devModules = [
   makeInstance(M.oura, {
     nav: [{ href: '/oura', label: 'sleep' }],
@@ -820,6 +827,14 @@ const devModules = [
     nav: [{ href: '/calendar' }],
     glance: (req) => { const st = devCalendarState(); return M.calendar.calendarGlance({ ...st, calendars: st.calendars.length }, { day: requestDay(req), zone: devZone() }); },
     brief: (req) => M.calendar.calendarBrief(devCalendarState(), { day: requestDay(req), zone: devZone() }),
+  }),
+  makeInstance(M.tasks, {
+    glance: (req) => {
+      const day = requestDay(req);
+      const state = devTasksState(day);
+      return tasksGlance(state, { day, now: Date.now() });
+    },
+    brief: (req) => { const day = requestDay(req); return tasksBrief(devTasksState(day), { day }); },
   }),
   makeInstance(M.fitness, { nav: [{ href: '/fitness' }], glance: (req) => M.fitness.fitnessGlance(devFitness.log(), requestDay(req)) }),
   makeInstance(M.weather, { glance: () => M.weather.weatherGlance(mockWeather()), brief: () => M.weather.weatherBrief(mockWeather()) }),

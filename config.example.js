@@ -203,6 +203,23 @@ module.exports = {
   //   // cfAccessEmails: ["you@example.com"],
   // },
 
+  // Hermes: pushes your day to the Hermes machine (the "Air", isolated VLAN) and shows its
+  // tasks on Today. Only two ssh verbs are used ("day", "tasks"); a forced command on the Air
+  // enforces that. The service runs with ProtectHome=true, so the key and known_hosts live
+  // under /etc/homelab-dashboard/hermes/, not a home dir. Air-side setup: hermes/README.md.
+  // - host, user: ssh target (user is normally "hermes"). Host key must already be in knownHostsPath.
+  // - keyPath, knownHostsPath: absolute paths, readable by the dashboard user.
+  // - pushMinutes (default 5): how often the day is pushed.
+  // - cfAccessEmails: optional, same meaning as in oura/calendar.
+  // hermes: {
+  //   host: "air.lan",
+  //   user: "hermes",
+  //   keyPath: "/etc/homelab-dashboard/hermes/id_ed25519",
+  //   knownHostsPath: "/etc/homelab-dashboard/hermes/known_hosts",
+  //   // pushMinutes: 5,
+  //   // cfAccessEmails: ["you@example.com"],
+  // },
+
   // Weather widget on the landing page. Powered by Open-Meteo (no API key).
   // Omit this block to hide the weather chip entirely. Coords don't need to be
   // exact — the nearest grid cell is used. unit defaults to "celsius".
