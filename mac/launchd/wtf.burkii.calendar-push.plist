@@ -5,7 +5,7 @@
     <key>Label</key>
     <string>wtf.burkii.calendar-push</string>
     <!-- The exporter runs directly so the Calendars grant belongs to it. In watch mode it stays
-         running and spawns push.sh after each changed export (EventKit change, wake, hourly). -->
+         running and spawns push.sh after each changed export (EventKit change, wake, 20 min heartbeat). -->
     <key>ProgramArguments</key>
     <array>
         <string>/Users/burkii/.calendar-export/calendar-export</string>

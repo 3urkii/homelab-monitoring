@@ -10,9 +10,10 @@
 //           this binary directly, so the Calendars grant is its own, then hands over to the
 //           push script).
 //   --watch: export, then stay running and re-export on EventKit change notices (5 s debounce),
-//            on wake and every 60 min. CMD is spawned and waited on per changed export; an
+//            on wake and every 20 min. CMD is spawned and waited on per changed export; an
 //            export identical to the last pushed one (ignoring generatedAt) is neither written
-//            nor pushed.
+//            nor pushed unless that push is 19+ min old (heartbeat for the dashboard's maxAge).
+//            A failed push is retried once after 60 s.
 import AppKit
 import Darwin
 import EventKit
@@ -397,7 +398,11 @@ func runThen() -> Int32 {
 // Everything below runs on the main queue, so runs never overlap; `running`/`pending` make
 // that explicit: a request during a run queues exactly one more.
 setenv("CALENDAR_EXPORT_FILE", opts.out, 1)
+let heartbeat: TimeInterval = 20 * 60 // keeps events.json mtime under the dashboard's 30 min maxAge
+let freshFor: TimeInterval = 19 * 60 // margin: the heartbeat run lands ~20 min after the last one, ± export time
 var lastKey: Data? // key of the last export written and (with --then) pushed with exit 0
+var lastPushAt: Date? // when that happened
+var retried = false // a failed push gets one retry after 60 s; another failure waits for the next trigger
 var running = false
 var pending = false
 var debounce: DispatchWorkItem?
@@ -411,34 +416,43 @@ func runWatched() {
     }
     let ex: Export
     do { ex = try exportOnce() } catch { note("\(stamp()) export failed: \(reason(error))"); return }
-    if ex.key == lastKey { note("\(stamp()) \(ex.events) events, unchanged"); return }
+    // Unchanged and pushed recently → nothing to do. Unchanged but older → push anyway (heartbeat).
+    if ex.key == lastKey, let at = lastPushAt, Date().timeIntervalSince(at) < freshFor {
+        note("\(stamp()) \(ex.events) events, unchanged")
+        return
+    }
     do { try writeExport(ex.data) } catch { note("\(stamp()) export failed: \(reason(error))"); return }
     if opts.then.isEmpty {
         lastKey = ex.key
+        lastPushAt = Date()
         note("\(stamp()) \(ex.events) events, written")
         return
     }
     let code = runThen()
     if code == 0 {
         lastKey = ex.key
+        lastPushAt = Date()
+        retried = false
         note("\(stamp()) \(ex.events) events, pushed")
     } else {
-        note("\(stamp()) \(ex.events) events, push failed (exit \(code))") // retried on the next change or hourly
+        note("\(stamp()) \(ex.events) events, push failed (exit \(code))")
+        if !retried { retried = true; requestRun(after: 60) } // collapses with any other request
     }
 }
 
-// 5 s trailing debounce: a burst of edits (or a sync landing many changes) → one run.
-func requestRun() {
+// Trailing debounce (5 s for change notices): a burst of edits (or a sync landing many changes)
+// → one run. Any request replaces the scheduled one, so there is never more than one waiting.
+func requestRun(after delay: TimeInterval = 5) {
     debounce?.cancel()
     let work = DispatchWorkItem { runWatched() }
     debounce = work
-    DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: work)
+    DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
 }
 
 runWatched()
 _ = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { _ in requestRun() }
 _ = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in requestRun() }
-_ = Timer.scheduledTimer(withTimeInterval: 60 * 60, repeats: true) { _ in requestRun() }
+_ = Timer.scheduledTimer(withTimeInterval: heartbeat, repeats: true) { _ in requestRun() }
 
 // Keep the process alive by suspending the top-level task, which hands the main thread back to
 // the async-main run loop (main queue, timers, notifications). dispatchMain() traps when called
