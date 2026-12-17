@@ -9,7 +9,7 @@
 //   --then: after a successful write, exec CMD with CALENDAR_EXPORT_FILE=<out> (launchd runs
 //           this binary directly, so the Calendars grant is its own, then hands over to the
 //           push script).
-//   --watch: export, then stay running and re-export on EventKit change notices (5 s debounce),
+//   --watch: export, then stay running and re-export on EventKit change notices (5 s coalescing),
 //            on wake, and 20 min after the last successful push (heartbeat). CMD is spawned and
 //            waited on per changed export; an export identical to the last pushed one (ignoring
 //            generatedAt) is neither written nor pushed, except by the heartbeat, which keeps the
@@ -409,7 +409,7 @@ var quiet = false // "unchanged" already logged for this streak of unchanged run
 var running = false
 var pending = false
 var nextIsRetry = false // the scheduled run is the 60 s retry of a failed push
-var debounce: DispatchWorkItem?
+var scheduled: (work: DispatchWorkItem, at: DispatchTime)? // the single waiting run, if any
 
 // One-shot, counted from the last successful push (and from startup and its own firing, so a
 // failing heartbeat still comes back): the file is never older than ~20 min while awake.
@@ -461,20 +461,36 @@ func runWatched() {
     }
 }
 
-// Trailing debounce (5 s for change notices): a burst of edits (or a sync landing many changes)
-// → one run. Any request replaces the scheduled one, so there is never more than one waiting.
+// Coalescing (5 s for change notices): a burst of edits (or a sync landing many changes) → one
+// run. At most one run waits; a request replaces it only if it would fire sooner (never
+// postpones), taking its own retry flag. A request that fires later merges into the waiting run:
+// a non-retry request makes that run a fresh one (eligible for its own 60 s retry).
 func requestRun(after delay: TimeInterval = 5, retry: Bool = false) {
-    debounce?.cancel()
+    let at = DispatchTime.now() + delay
+    if let s = scheduled, s.at <= at {
+        if !retry { nextIsRetry = false }
+        return
+    }
+    scheduled?.work.cancel()
     nextIsRetry = retry
-    let work = DispatchWorkItem { runWatched() }
-    debounce = work
-    DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    let work = DispatchWorkItem {
+        scheduled = nil
+        runWatched()
+    }
+    scheduled = (work, at)
+    DispatchQueue.main.asyncAfter(deadline: at, execute: work)
 }
 
 armHeartbeat()
 runWatched()
 _ = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { _ in
-    requestRun(after: Date() < slowChangesUntil ? echoDelay : 5)
+    // Echo window: never touch a waiting run (it exports anyway, and must not lose its retry flag
+    // or be postponed); only if none waits, schedule one 30 s out.
+    if Date() < slowChangesUntil {
+        if scheduled == nil { requestRun(after: echoDelay) }
+    } else {
+        requestRun()
+    }
 }
 _ = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in requestRun() }
 
