@@ -37,7 +37,7 @@ Dashboard (VLAN1, trusted) SSHes into the Air as `hermes` → pushes the day (ca
 
 From the LXC as `dashboard` (`runuser -u dashboard --`):
 - `ssh -i <key> -o UserKnownHostsFile=<known_hosts> -o IdentitiesOnly=yes hermes@<air> tasks` → JSON `{"version":1,"tasks":[…]}`
-- same with `ls` → `denied`, exit 1; with `day` and no stdin JSON → `malformed day`
+- same with `ls` → `denied`, exit 1; with `day </dev/null` (no stdin JSON) → `malformed day`
 - shell/pty/forwarding refused: `ssh … -t` and `-L` have no effect (`restrict`)
 - dashboard logs show a push within `pushMinutes`; `~hermes/assistant/day.json` mtime updates
 
