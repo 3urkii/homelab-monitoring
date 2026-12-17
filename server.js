@@ -17,7 +17,8 @@ const { validateCameraConfig, resolveCameraConfig } = require('./lib/camera.js')
 const { validateOuraConfig } = require('./lib/oura.js');
 const { validateFitnessConfig } = require('./lib/fitness.js');
 const { validateCalendarConfig } = require('./lib/calendar.js');
-const { validateHermesConfig } = require('./lib/hermes_link.js');
+const { validateHermesConfig, HermesLink } = require('./lib/hermes_link.js');
+const { startDaySync } = require('./lib/hermes_day.js');
 const { setupModules, mountShell } = require('./lib/registry.js');
 const MODULES = require('./lib/modules/index.js');
 const { originGuard, validateAllowedHosts } = require('./lib/origin_guard.js');
@@ -316,10 +317,12 @@ function main() {
 
   // Every area of the dashboard mounts its own routes; the shared navigation and the Today
   // page are built from the same list (lib/registry.js).
+  const services = {};
   const modules = setupModules(MODULES, {
-    app, config, rootDir: __dirname, dataDir,
+    app, config, rootDir: __dirname, dataDir, services,
     storage, poller, alertManager, vmStore, haClient, haBroker, tvBroker, RANGE_PRESETS,
   });
+  if (config.hermes) startDaySync({ config, instances: modules, services, link: new HermesLink(config.hermes) });
   mountShell(app, modules, { g2: config.g2 || {}, ownerName: config.ownerName });
 
   app.use(express.static(path.join(__dirname, 'public')));
