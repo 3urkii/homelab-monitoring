@@ -10,10 +10,10 @@
 //           this binary directly, so the Calendars grant is its own, then hands over to the
 //           push script).
 //   --watch: export, then stay running and re-export on EventKit change notices (5 s debounce),
-//            on wake and every 20 min. CMD is spawned and waited on per changed export; an
-//            export identical to the last pushed one (ignoring generatedAt) is neither written
-//            nor pushed unless that push is 19+ min old (heartbeat for the dashboard's maxAge).
-//            A failed push is retried once after 60 s.
+//            on wake, and 20 min after the last successful push (heartbeat). CMD is spawned and
+//            waited on per changed export; an export identical to the last pushed one (ignoring
+//            generatedAt) is neither written nor pushed, except by the heartbeat, which keeps the
+//            file younger than the dashboard's maxAge. A failed push is retried once after 60 s.
 import AppKit
 import Darwin
 import EventKit
@@ -399,60 +399,80 @@ func runThen() -> Int32 {
 // that explicit: a request during a run queues exactly one more.
 setenv("CALENDAR_EXPORT_FILE", opts.out, 1)
 let heartbeat: TimeInterval = 20 * 60 // keeps events.json mtime under the dashboard's 30 min maxAge
-let freshFor: TimeInterval = 19 * 60 // margin: the heartbeat run lands ~20 min after the last one, ± export time
+let selfEcho: TimeInterval = 3 // our own refresh can post EKEventStoreChanged; ignore notices this soon after a run
 var lastKey: Data? // key of the last export written and (with --then) pushed with exit 0
-var lastPushAt: Date? // when that happened
-var retried = false // a failed push gets one retry after 60 s; another failure waits for the next trigger
+var forcePush = false // set by the heartbeat: push even if unchanged
+var heartbeatTimer: Timer?
+var ignoreChangesUntil = Date.distantPast
 var running = false
 var pending = false
+var nextIsRetry = false // the scheduled run is the 60 s retry of a failed push
 var debounce: DispatchWorkItem?
+
+// One-shot, counted from the last successful push (and from startup and its own firing, so a
+// failing heartbeat still comes back): the file is never older than ~20 min while awake.
+func armHeartbeat() {
+    heartbeatTimer?.invalidate()
+    heartbeatTimer = Timer.scheduledTimer(withTimeInterval: heartbeat, repeats: false) { _ in
+        forcePush = true
+        armHeartbeat()
+        requestRun()
+    }
+}
 
 func runWatched() {
     if running { pending = true; return }
     running = true
+    let isRetry = nextIsRetry
+    nextIsRetry = false
     defer {
         running = false
+        ignoreChangesUntil = Date().addingTimeInterval(selfEcho)
         if pending { pending = false; requestRun() }
     }
     let ex: Export
     do { ex = try exportOnce() } catch { note("\(stamp()) export failed: \(reason(error))"); return }
-    // Unchanged and pushed recently → nothing to do. Unchanged but older → push anyway (heartbeat).
-    if ex.key == lastKey, let at = lastPushAt, Date().timeIntervalSince(at) < freshFor {
+    if ex.key == lastKey && !forcePush {
         note("\(stamp()) \(ex.events) events, unchanged")
         return
     }
     do { try writeExport(ex.data) } catch { note("\(stamp()) export failed: \(reason(error))"); return }
     if opts.then.isEmpty {
         lastKey = ex.key
-        lastPushAt = Date()
+        forcePush = false
+        armHeartbeat()
         note("\(stamp()) \(ex.events) events, written")
         return
     }
     let code = runThen()
     if code == 0 {
         lastKey = ex.key
-        lastPushAt = Date()
-        retried = false
+        forcePush = false
+        armHeartbeat()
         note("\(stamp()) \(ex.events) events, pushed")
     } else {
         note("\(stamp()) \(ex.events) events, push failed (exit \(code))")
-        if !retried { retried = true; requestRun(after: 60) } // collapses with any other request
+        // One retry per failed change/heartbeat run; a failed retry waits for the next trigger.
+        if !isRetry { requestRun(after: 60, retry: true) }
     }
 }
 
 // Trailing debounce (5 s for change notices): a burst of edits (or a sync landing many changes)
 // → one run. Any request replaces the scheduled one, so there is never more than one waiting.
-func requestRun(after delay: TimeInterval = 5) {
+func requestRun(after delay: TimeInterval = 5, retry: Bool = false) {
     debounce?.cancel()
+    nextIsRetry = retry
     let work = DispatchWorkItem { runWatched() }
     debounce = work
     DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
 }
 
+armHeartbeat()
 runWatched()
-_ = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { _ in requestRun() }
+_ = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { _ in
+    if Date() >= ignoreChangesUntil { requestRun() }
+}
 _ = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in requestRun() }
-_ = Timer.scheduledTimer(withTimeInterval: heartbeat, repeats: true) { _ in requestRun() }
 
 // Keep the process alive by suspending the top-level task, which hands the main thread back to
 // the async-main run loop (main queue, timers, notifications). dispatchMain() traps when called

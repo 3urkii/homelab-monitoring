@@ -30,7 +30,7 @@ if [[ -z ${CAL_PUSH_HOST:-} ]]; then
   exit 0
 fi
 [[ ${CALENDAR_EXPORT_FILE:t} == events.json ]] || { log "export must be named events.json"; exit 1; }
-SSH="ssh -i $CAL_PUSH_KEY -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10"
+SSH="ssh -i $CAL_PUSH_KEY -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=10 -o ServerAliveCountMax=3"
 rsync -t -e "$SSH" $CALENDAR_EXPORT_FILE "$CAL_PUSH_USER@$CAL_PUSH_HOST:"
 ${=SSH} "$CAL_PUSH_USER@$CAL_PUSH_HOST" commit
 log "pushed to $CAL_PUSH_HOST"
