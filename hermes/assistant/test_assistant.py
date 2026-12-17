@@ -194,6 +194,17 @@ class ReceiveTest(Base):
             self.assertEqual(out, f.read())
         self.assertEqual(json.loads(out)['tasks'][0]['title'], 'hello')
 
+    def test_receive_tasks_writes_raw_bytes(self):
+        os.makedirs(self.home)
+        raw = '{"version": 1, "tasks": [{"id": "abcdef", "title": "caf\u00e9 \u2713"}]}'.encode('utf-8')
+        with open(os.path.join(self.home, 'tasks.json'), 'wb') as f:
+            f.write(raw)
+        raw_out = io.BytesIO()
+        out = io.TextIOWrapper(raw_out, encoding='ascii', errors='strict')  # a C/ASCII locale
+        code = assistant.main(['receive'], {'ASSISTANT_HOME': self.home, 'SSH_ORIGINAL_COMMAND': 'tasks'}, io.BytesIO(), out, io.StringIO())
+        out.flush()
+        self.assertEqual((code, raw_out.getvalue()), (0, raw))
+
     def test_receive_denied(self):
         for cmd in ('rm -rf /', '', 'tasks; ls', 'day extra', 'day\nrm', 'DAY'):
             code, out, err = run(['receive'], self.home, b'{"version":1}', extra={'SSH_ORIGINAL_COMMAND': cmd})
@@ -262,6 +273,30 @@ class DayTest(Base):
         self.assertIn('all day E', self.render('2026-12-18'))
         self.assertEqual(run(['day', '12-18'], self.home)[0], 1)
         self.assertEqual(run(['day', 'a', 'b'], self.home)[0], 2)
+
+    def test_outside_window(self):
+        events = [{'title': 'Far', 'allDay': True, 'date': '2027-01-05', 'endDate': '2027-01-06'}]
+        # no window fields (older file): derived from generatedAt = 2026-12-17 -> have 2026-12-16 to 2026-12-31
+        self.day_with(events=events)
+        self.assertIn('no calendar data for 2027-01-05 (have 2026-12-16 to 2026-12-31)', self.render('2027-01-05'))
+        self.assertNotIn('nothing scheduled', self.render('2027-01-05'))
+        self.assertIn('no calendar data for 2026-12-15 (have 2026-12-16 to 2026-12-31)', self.render('2026-12-15'))
+        self.assertIn('nothing scheduled', self.render('2026-12-16'))
+        self.assertIn('nothing scheduled', self.render('2026-12-31'))
+        self.assertIn('no calendar data for 2027-01-01', self.render('2027-01-01'))
+        # explicit window wins over generatedAt
+        self.day_with(windowStart=ms(2026, 12, 17), windowEnd=ms(2026, 12, 19))
+        self.assertIn('no calendar data for 2026-12-16 (have 2026-12-17 to 2026-12-18)', self.render('2026-12-16'))
+        self.assertIn('nothing scheduled', self.render('2026-12-18'))
+        self.assertIn('no calendar data for 2026-12-19', self.render('2026-12-19'))
+
+    def test_week_partly_outside(self):
+        now = ms(2026, 12, 29, 10)
+        self.write_day(generatedAt=now, calendarUpdatedAt=now, windowStart=ms(2026, 12, 28), windowEnd=ms(2027, 1, 1))
+        out = self.render('week', now=now)
+        self.assertEqual(out.count('nothing scheduled'), 3)  # 29, 30, 31
+        self.assertEqual(out.count('no calendar data for'), 4)  # Jan 1..4
+        self.assertIn('no calendar data for 2027-01-01 (have 2026-12-28 to 2026-12-31)', out)
 
     def test_warnings(self):
         n = self.now()

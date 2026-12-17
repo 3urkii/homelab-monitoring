@@ -91,6 +91,21 @@ test('timeout kills and rejects once', async () => {
   calls[0].child.emit('close', null); // late close: no throw
 });
 
+test('sendDay uses its own longer timeout, fetchTasks keeps the short one', async () => {
+  const { spawnImpl, calls } = fakeSpawn();
+  const link = new HermesLink(CFG, { spawnImpl, timeoutMs: 30, sendTimeoutMs: 300 });
+  assert.equal(new HermesLink(CFG).sendTimeoutMs, 15000);
+  assert.equal(new HermesLink(CFG).timeoutMs, 3000);
+  const p = link.sendDay('{}');
+  await new Promise((r) => setTimeout(r, 100)); // past timeoutMs, inside sendTimeoutMs
+  assert.deepEqual(calls[0].child.killed, []);
+  calls[0].child.emit('close', 0);
+  await p;
+  const q = link.sendDay('{}');
+  await assert.rejects(q, /timed out/);
+  assert.deepEqual(calls[1].child.killed, ['SIGKILL']);
+});
+
 test('spawn error rejects with code only', async () => {
   const { spawnImpl, calls } = fakeSpawn();
   const p = new HermesLink(CFG, { spawnImpl }).fetchTasks();
@@ -106,4 +121,6 @@ test('validateHermesConfig', () => {
   assert.ok(validateHermesConfig({ ...CFG, cfAccessEmails: ['x'] }).some((e) => e.includes('cfAccessEmails')));
   assert.ok(validateHermesConfig({ ...CFG, keyPath: 'rel/k' }).some((e) => e.includes('keyPath')));
   assert.ok(validateHermesConfig(null).length);
+  assert.ok(validateHermesConfig({ ...CFG, host: '-oProxyCommand=x' }).some((e) => e.includes('hermes.host')));
+  assert.ok(validateHermesConfig({ ...CFG, user: ' -x' }).some((e) => e.includes('hermes.user')));
 });

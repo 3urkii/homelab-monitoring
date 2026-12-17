@@ -23,6 +23,9 @@ test('buildDay whitelists event fields and briefs', () => {
   assert.deepStrictEqual(Object.keys(day.brief).sort(), ['oura', 'weather']);
   assert.strictEqual(day.version, 1);
   assert.strictEqual(day.calendarUpdatedAt, 5);
+  assert.strictEqual(day.windowStart, null);
+  const w = buildDay({ events: [] }, { ...opts, windowStart: 10, windowEnd: 20 });
+  assert.deepStrictEqual([w.windowStart, w.windowEnd], [10, 20]);
 });
 
 test('dayKey ignores generatedAt but not content', () => {
@@ -47,6 +50,7 @@ function harness(t, extra = {}) {
     },
     now: () => Date.now(),
     log: (m) => logs.push(m),
+    host: 'air.example',
     ...extra,
   });
   return { sync, sent, logs, st };
@@ -132,7 +136,7 @@ test('DaySync logs a failure once without content, then retries', async (t) => {
   await sync.tick();
   assert.strictEqual(sent.length, 2);
   assert.strictEqual(logs.length, 1);
-  assert.match(logs[0], /send failed: ssh exit 255/);
+  assert.match(logs[0], /^\[hermes\] send to air\.example failed: ssh exit 255$/);
   assert.ok(!logs[0].includes('Dentist'));
   st.fail = false;
   sync.trigger(); t.mock.timers.tick(2000);
@@ -178,5 +182,8 @@ test('startDaySync sends once at start and stops cleanly', async () => {
   assert.strictEqual(sent.length, 1);
   const day = JSON.parse(sent[0]);
   assert.deepStrictEqual(day.brief, { weather: { t: 1 }, oura: { error: 'unavailable' } });
+  const span = (day.windowEnd - day.windowStart) / 86_400_000;
+  assert.ok(span > 15.9 && span < 16.1, 'window is yesterday .. day+14 (16 days)');
+  assert.ok(day.windowStart < day.generatedAt && day.generatedAt < day.windowEnd);
   assert.ok(logs.some((l) => /no calendar/.test(l)));
 });

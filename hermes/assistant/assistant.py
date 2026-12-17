@@ -428,10 +428,22 @@ def cmd_day(args, env, out):
     for name in failed if isinstance(failed, list) else []:
         out.write(f'warning: {out_text(name)} is not updating\n')
 
+    # [lo, hi) the dashboard queried; older files lack it: yesterday .. today+14 around generatedAt
+    ws, we = day.get('windowStart'), day.get('windowEnd')
+    if not (num(ws) and num(we)) and num(gen):
+        g = datetime.fromtimestamp(gen / 1000, tz).date()
+        ws, we = day_bounds(g - timedelta(days=1), tz)[0], day_bounds(g + timedelta(days=14), tz)[1]
+    have = None
+    if num(ws) and num(we):
+        have = (datetime.fromtimestamp(ws / 1000, tz).date(), datetime.fromtimestamp((we - 1) / 1000, tz).date())
+
     events = day.get('events') if isinstance(day.get('events'), list) else []
     brief = day.get('brief') if isinstance(day.get('brief'), dict) else {}
     for d in days:
         out.write(f'\n{WEEKDAYS[d.weekday()]} {d.day} {MONTHS[d.month - 1]}\n')
+        if have and (day_bounds(d, tz)[0] < ws or day_bounds(d, tz)[1] > we):
+            out.write(f'  no calendar data for {d.isoformat()} (have {have[0].isoformat()} to {have[1].isoformat()})\n')
+            continue
         if d == today:
             lines = []
             if usable(brief.get('weather')):
@@ -459,13 +471,19 @@ def cmd_receive(env, stdin, out, err):
     if cmd == 'tasks':
         try:
             with open(os.path.join(home, 'tasks.json'), 'rb') as f:  # rename is atomic: no lock needed
-                data = f.read().decode('utf-8', 'replace')
+                data = f.read()
         except FileNotFoundError:
-            data = json.dumps({'version': 1, 'tasks': []})
+            data = json.dumps({'version': 1, 'tasks': []}).encode()
         except OSError:
             err.write('unreadable\n')
             return 1
-        out.write(data)
+        buf = getattr(out, 'buffer', None)  # raw bytes: a non-UTF-8 locale must not break the reply
+        if buf is not None:
+            out.flush()
+            buf.write(data)
+            buf.flush()
+        else:
+            out.write(data.decode('utf-8', 'replace'))
         return 0
     if cmd == 'day':
         raw = read_bytes(stdin, MAX_DAY_BYTES + 1)
