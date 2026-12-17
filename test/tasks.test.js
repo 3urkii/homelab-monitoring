@@ -55,17 +55,18 @@ test('tasksGlance: counts and orders open tasks', () => {
   const g = tasksGlance({ tasks: fixture(), fetchedAt: NOW, error: null }, ctx);
   assert.equal(g.status, 'up');
   assert.equal(g.hero.value, 3);
-  assert.equal(g.lines.length, 3);
-  assert.deepEqual(g.lines[0][0], { alert: 'Overdue thing' });
-  assert.match(JSON.stringify(g.lines[1]), /Today thing/);
-  assert.match(JSON.stringify(g.lines[2]), /Undated/);
+  assert.equal(g.lines.length, 4);
+  assert.deepEqual(g.lines[0], [{ strong: '3' }, ' open', ' · ', { alert: '1 overdue' }]);
+  assert.deepEqual(g.lines[1][0], { alert: 'Overdue thing' });
+  assert.match(JSON.stringify(g.lines[2]), /Today thing/);
+  assert.match(JSON.stringify(g.lines[3]), /Undated/);
 });
 
 test('tasksGlance: truncates long titles to 60 chars', () => {
   const tasks = parseTasks(wrap([t('l', 'z'.repeat(100))]), { now: NOW }).tasks;
   const g = tasksGlance({ tasks, fetchedAt: NOW, error: null }, ctx);
-  assert.equal(JSON.stringify(g.lines[0]).includes('z'.repeat(60) + '…'), true);
-  assert.equal(JSON.stringify(g.lines[0]).includes('z'.repeat(61)), false);
+  assert.equal(JSON.stringify(g.lines[1]).includes('z'.repeat(60) + '…'), true);
+  assert.equal(JSON.stringify(g.lines[1]).includes('z'.repeat(61)), false);
 });
 
 test('tasksGlance: empty, stale, error', () => {
