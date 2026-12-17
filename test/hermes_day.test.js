@@ -53,23 +53,28 @@ function harness(t, extra = {}) {
 }
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 
-test('DaySync debounces trigger calls into one send', async (t) => {
-  const { sync, sent } = harness(t);
+test('DaySync debounces trigger calls into one collect and send', async (t) => {
+  let collects = 0;
+  const { sync, sent } = harness(t, { collect: async () => { collects++; return buildDay({ events: [ev()] }, opts); } });
   for (let i = 0; i < 5; i++) { sync.trigger(); t.mock.timers.tick(200); }
-  assert.strictEqual(sent.length, 0);
-  t.mock.timers.tick(2000);
+  t.mock.timers.tick(1799); // 1999 ms after the last trigger
   await flush();
+  assert.strictEqual(collects, 0);
+  assert.strictEqual(sent.length, 0);
+  t.mock.timers.tick(1);
+  await flush();
+  assert.strictEqual(collects, 1);
   assert.strictEqual(sent.length, 1);
   sync.stop();
 });
 
 test('DaySync sends exactly one more after a pending request', async (t) => {
-  const { sync, sent, st } = harness(t);
+  let n = 0;
+  const { sync, sent, st } = harness(t, { collect: async () => buildDay({ events: [ev({ title: `T${++n}` })] }, opts) });
   st.release = [];
   const first = sync.tick();
   await flush();
   assert.strictEqual(sent.length, 1);
-  st.day = buildDay({ events: [ev({ title: 'New' })] }, opts);
   sync.trigger(); t.mock.timers.tick(2000);
   sync.tick(); sync.tick();
   await flush();
@@ -79,7 +84,9 @@ test('DaySync sends exactly one more after a pending request', async (t) => {
   assert.strictEqual(sent.length, 2);
   st.release.shift()();
   await first;
+  await flush();
   assert.strictEqual(sent.length, 2);
+  assert.strictEqual(n, 2);
   sync.stop();
 });
 
@@ -91,6 +98,30 @@ test('DaySync tick skips unchanged key until the heartbeat is due', async (t) =>
   t.mock.timers.tick(60_000);
   await sync.tick();
   assert.strictEqual(sent.length, 2);
+  sync.stop();
+});
+
+test('DaySync heartbeat is not delayed by a slow send', async (t) => {
+  const { sync, sent, st } = harness(t, { heartbeatMs: 30 * 60_000 });
+  st.release = [];
+  const p = sync.tick();
+  await flush();
+  t.mock.timers.tick(40_000); // send takes 40 s
+  st.release.shift()();
+  await p;
+  assert.strictEqual(sent.length, 1);
+  t.mock.timers.tick(30 * 60_000 - 40_000); // 30 min after the send started
+  st.release = null;
+  await sync.tick();
+  assert.strictEqual(sent.length, 2);
+  sync.stop();
+});
+
+test('DaySync never logs a collect error message', async (t) => {
+  const { sync, sent, logs } = harness(t, { collect: async () => { throw new Error('Dentist at Main St'); } });
+  await sync.tick();
+  assert.strictEqual(sent.length, 0);
+  assert.deepStrictEqual(logs, ['[hermes] building the day failed']);
   sync.stop();
 });
 
