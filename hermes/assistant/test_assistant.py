@@ -120,6 +120,32 @@ class TasksTest(Base):
         self.assertNotIn('old001', ids)
         self.assertIn('new001', ids)
 
+    def test_size_cap_refuses_write(self):
+        os.makedirs(self.home)
+        p = os.path.join(self.home, 'tasks.json')
+        tasks = [{'id': f'a{i:05d}', 'title': 't', 'notes': 'n' * 2000, 'createdAt': 1} for i in range(440)]
+        with open(p, 'w') as f:
+            json.dump({'version': 1, 'tasks': tasks}, f)
+        before = open(p, 'rb').read()
+        self.assertGreater(len(before), 900_000)
+        code, _, err = run(['tasks', 'add', 'x', '--notes', 'n' * 2000], self.home)
+        self.assertEqual((code, err.strip()), (1, 'task list is full'))
+        with open(p, 'rb') as f:
+            self.assertEqual(f.read(), before)
+
+    def test_done_cap(self):
+        os.makedirs(self.home)
+        tasks = [{'id': f'd{i:05d}', 'title': 't', 'createdAt': 1, 'doneAt': NOW - i * 1000} for i in range(250)]
+        with open(os.path.join(self.home, 'tasks.json'), 'w') as f:
+            json.dump({'version': 1, 'tasks': tasks}, f)
+        run(['tasks', 'add', 'trigger'], self.home)
+        t = self.tasks()['tasks']
+        done = [x['id'] for x in t if 'doneAt' in x]
+        self.assertEqual(len(done), 200)
+        self.assertIn('d00000', done)
+        self.assertNotIn('d00249', done)
+        self.assertEqual(len(t), 201)
+
     def test_concurrent_adds(self):
         os.makedirs(self.home)
         with multiprocessing.Pool(10) as pool:

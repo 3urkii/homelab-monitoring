@@ -21,6 +21,8 @@ MAX_OPEN = 500
 MAX_TITLE = 200
 MAX_NOTES = 2000
 PRUNE_MS = 30 * 86_400_000
+MAX_DONE = 200
+MAX_FILE_BYTES = 900_000  # headroom under the dashboard's 1,000,000-byte parse limit
 CAL_STALE_MIN = 30
 PUSH_STALE_MIN = 45
 ID_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789'
@@ -154,8 +156,13 @@ def load_tasks(home):
 
 def save_tasks(home, tasks, now):
     tasks = [t for t in tasks if not (isinstance(t.get('doneAt'), (int, float)) and now - t['doneAt'] > PRUNE_MS)]
-    body = json.dumps({'version': 1, 'tasks': tasks}, ensure_ascii=False, indent=1) + '\n'
-    atomic_write(os.path.join(home, 'tasks.json'), body.encode('utf-8'))
+    done = sorted((t for t in tasks if not is_open(t)), key=lambda t: t.get('doneAt') or 0, reverse=True)
+    drop = {id(t) for t in done[MAX_DONE:]}  # keep the newest MAX_DONE done tasks
+    tasks = [t for t in tasks if id(t) not in drop]
+    body = json.dumps({'version': 1, 'tasks': tasks}, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    if len(body) > MAX_FILE_BYTES:
+        raise Invalid('task list is full')  # before any write: file unchanged
+    atomic_write(os.path.join(home, 'tasks.json'), body + b'\n')
 
 
 def is_open(t):
