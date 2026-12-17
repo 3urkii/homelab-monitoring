@@ -399,11 +399,13 @@ func runThen() -> Int32 {
 // that explicit: a request during a run queues exactly one more.
 setenv("CALENDAR_EXPORT_FILE", opts.out, 1)
 let heartbeat: TimeInterval = 20 * 60 // keeps events.json mtime under the dashboard's 30 min maxAge
-let selfEcho: TimeInterval = 3 // our own refresh can post EKEventStoreChanged; ignore notices this soon after a run
+let selfEcho: TimeInterval = 3 // our own refresh can post EKEventStoreChanged: notices this soon after a run…
+let echoDelay: TimeInterval = 30 // …are scheduled 30 s out instead of 5 s (bounds a self-trigger loop, still catches edits made during a run)
 var lastKey: Data? // key of the last export written and (with --then) pushed with exit 0
 var forcePush = false // set by the heartbeat: push even if unchanged
 var heartbeatTimer: Timer?
-var ignoreChangesUntil = Date.distantPast
+var slowChangesUntil = Date.distantPast
+var quiet = false // "unchanged" already logged for this streak of unchanged runs
 var running = false
 var pending = false
 var nextIsRetry = false // the scheduled run is the 60 s retry of a failed push
@@ -427,15 +429,17 @@ func runWatched() {
     nextIsRetry = false
     defer {
         running = false
-        ignoreChangesUntil = Date().addingTimeInterval(selfEcho)
+        slowChangesUntil = Date().addingTimeInterval(selfEcho)
         if pending { pending = false; requestRun() }
     }
     let ex: Export
-    do { ex = try exportOnce() } catch { note("\(stamp()) export failed: \(reason(error))"); return }
+    do { ex = try exportOnce() } catch { quiet = false; note("\(stamp()) export failed: \(reason(error))"); return }
     if ex.key == lastKey && !forcePush {
-        note("\(stamp()) \(ex.events) events, unchanged")
+        if !quiet { note("\(stamp()) \(ex.events) events, unchanged") }
+        quiet = true
         return
     }
+    quiet = false
     do { try writeExport(ex.data) } catch { note("\(stamp()) export failed: \(reason(error))"); return }
     if opts.then.isEmpty {
         lastKey = ex.key
@@ -470,7 +474,7 @@ func requestRun(after delay: TimeInterval = 5, retry: Bool = false) {
 armHeartbeat()
 runWatched()
 _ = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { _ in
-    if Date() >= ignoreChangesUntil { requestRun() }
+    requestRun(after: Date() < slowChangesUntil ? echoDelay : 5)
 }
 _ = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in requestRun() }
 
