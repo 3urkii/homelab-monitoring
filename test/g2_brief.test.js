@@ -117,3 +117,15 @@ test('route: no CORS unless configured; access lists still apply', async (t) => 
   assert.equal(w.next, '');
   assert.equal(w.lab.trim(), 'Homelab 2/2');
 });
+
+test('pages: tasks page lists overdue then due today; none due, no page', () => {
+  const m = mkModules();
+  m.tasks = { overdue: [{ title: 'Café <b>' }], dueToday: [{ title: 'Call mum' }] };
+  const pages = buildG2BriefPages(m, { now: NOW, zone: 'UTC' });
+  const last = pages[pages.length - 1];
+  assert.equal(last.title, 'Tasks');
+  assert.deepEqual(last.columns, ['TASK', 'DUE']);
+  assert.deepEqual(last.rows, [['Cafe <b>', 'late'], ['Call mum', 'today']]);
+  m.tasks = { overdue: [], dueToday: [] };
+  assert.ok(!buildG2BriefPages(m, { now: NOW, zone: 'UTC' }).some((p) => p.title === 'Tasks'));
+});
