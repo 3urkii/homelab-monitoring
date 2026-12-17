@@ -126,7 +126,8 @@ class TasksTest(Base):
         tasks = [{'id': f'a{i:05d}', 'title': 't', 'notes': 'n' * 2000, 'createdAt': 1} for i in range(440)]
         with open(p, 'w') as f:
             json.dump({'version': 1, 'tasks': tasks}, f)
-        before = open(p, 'rb').read()
+        with open(p, 'rb') as f:
+            before = f.read()
         self.assertGreater(len(before), 900_000)
         code, _, err = run(['tasks', 'add', 'x', '--notes', 'n' * 2000], self.home)
         self.assertEqual((code, err.strip()), (1, 'task list is full'))
